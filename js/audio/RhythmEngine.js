@@ -47,6 +47,8 @@ export class RhythmEngine {
 
     this.ctx = null;
     this.masterGain = null;
+    this.musicVolume = GAME_CONFIG.rhythm.masterVolume;
+    this.sfxVolume = 0.45;
     this.noiseBuffer = null;
 
     this.isPlaying = false;
@@ -71,7 +73,7 @@ export class RhythmEngine {
 
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
-      this.masterGain.gain.value = GAME_CONFIG.rhythm.masterVolume;
+      this.masterGain.gain.value = this.musicVolume;
       this.masterGain.connect(this.ctx.destination);
       this.noiseBuffer = this._createNoiseBuffer(this.ctx);
     }
@@ -80,6 +82,17 @@ export class RhythmEngine {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  setMusicVolume(vol) {
+    this.musicVolume = Math.max(0, Math.min(1, Number(vol) || 0));
+    if (this.masterGain && this.ctx) {
+      this.masterGain.gain.setValueAtTime(this.musicVolume, this.ctx.currentTime);
+    }
+  }
+
+  setSfxVolume(vol) {
+    this.sfxVolume = Math.max(0, Math.min(1, Number(vol) || 0));
   }
 
   onBeat(listener) {

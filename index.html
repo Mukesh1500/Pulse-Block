@@ -60,9 +60,22 @@
           <h1 class="title">PULSE<br /><span>BLOCKS</span></h1>
           <p class="subtitle">Dark-grid rhythm puzzle foundation</p>
           <div class="level-select" id="level-select" aria-label="Select starting level"></div>
+          <div class="settings-row" aria-label="Sound settings">
+            <label class="setting-item">
+              <span>MUSIC</span>
+              <input id="setting-music-vol" type="range" min="0" max="100" value="35" />
+            </label>
+            <label class="setting-item">
+              <span>SFX</span>
+              <input id="setting-sfx-vol" type="range" min="0" max="100" value="45" />
+            </label>
+          </div>
           <div class="actions">
             <button id="btn-play" class="btn btn-primary" type="button">PLAY</button>
           </div>
+          <button id="btn-reset-progress" class="btn btn-ghost reset-btn" type="button">
+            RESET PROGRESS
+          </button>
           <p class="hint">Arrows / WASD to move &middot; P / Esc to pause &middot; Swipe on touch</p>
         </div>
       </section>

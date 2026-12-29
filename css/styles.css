@@ -409,6 +409,35 @@ body {
   letter-spacing: 0.04em;
 }
 
+.settings-row {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.setting-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  width: 110px;
+}
+
+.setting-item input[type="range"] {
+  accent-color: var(--neon-cyan);
+  cursor: pointer;
+}
+
+.reset-btn {
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: rgba(255, 59, 92, 0.8);
+}
+
 /* Mobile Touch Controls */
 .touch-controls {
   position: relative;

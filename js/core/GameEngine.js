@@ -7,6 +7,7 @@ import { ResonanceCore } from "../entities/ResonanceCore.js";
 import { PulseBlock } from "../entities/PulseBlock.js";
 import { Barrier, Switch } from "../entities/Switch.js";
 import { ParticleSystem } from "../rendering/ParticleSystem.js";
+import { ProgressManager, computeGrade } from "../storage/ProgressManager.js";
 import { GameLoop } from "./GameLoop.js";
 import { StateMachine } from "./StateMachine.js";
 
@@ -39,7 +40,8 @@ export class GameEngine {
     this.maxCombo = 0;
     this.attemptCount = 0;
     this.accuracyPoints = 0;
-    this.unlockedLevels = this._loadUnlockedLevels();
+    this.progress = new ProgressManager(LEVELS.length);
+    this.unlockedLevels = this.progress.data.unlockedLevels;
     this.gameOverReason = "";
     this.lastJudgement = null;
     this.judgementTimer = 0;
@@ -73,7 +75,43 @@ export class GameEngine {
     );
     this.ui.syncState(this.state.current, this.getSnapshot());
     this.renderer.resize();
+    this._bindSettingsUI();
     this.loop.start();
+  }
+
+  _bindSettingsUI() {
+    const musicInput = document.getElementById("setting-music-vol");
+    const sfxInput = document.getElementById("setting-sfx-vol");
+    const resetBtn = document.getElementById("btn-reset-progress");
+
+    if (musicInput) {
+      musicInput.value = String(Math.round(this.progress.data.settings.musicVolume * 100));
+      this.rhythm?.setMusicVolume(this.progress.data.settings.musicVolume);
+      musicInput.addEventListener("input", () => {
+        const vol = Number(musicInput.value) / 100;
+        this.rhythm?.setMusicVolume(vol);
+        this.progress.setVolume({ musicVolume: vol });
+      });
+    }
+
+    if (sfxInput) {
+      sfxInput.value = String(Math.round(this.progress.data.settings.sfxVolume * 100));
+      this.rhythm?.setSfxVolume(this.progress.data.settings.sfxVolume);
+      sfxInput.addEventListener("input", () => {
+        const vol = Number(sfxInput.value) / 100;
+        this.rhythm?.setSfxVolume(vol);
+        this.progress.setVolume({ sfxVolume: vol });
+      });
+    }
+
+    resetBtn?.addEventListener("click", () => {
+      if (!window.confirm("Reset all saved progress, high scores, and unlocked levels?")) return;
+      this.progress.reset();
+      this.unlockedLevels = this.progress.data.unlockedLevels;
+      this.currentLevelIndex = 0;
+      this.loadLevel(0);
+      this.ui.buildLevelSelector(LEVELS, 0, (idx) => this.selectLevel(idx), this.unlockedLevels);
+    });
   }
 
   _loadUnlockedLevels() {
@@ -86,21 +124,19 @@ export class GameEngine {
   }
 
   _unlockNextLevel() {
-    const nextLevelNumber = Math.min(this.currentLevel.id + 1, LEVELS.length);
-    if (nextLevelNumber > this.unlockedLevels) {
-      this.unlockedLevels = nextLevelNumber;
-      try {
-        window.localStorage?.setItem("pulse_blocks_unlocked_levels", String(this.unlockedLevels));
-      } catch {
-        // Ignore storage errors in private contexts
-      }
-      this.ui.buildLevelSelector(
-        LEVELS,
-        this.currentLevelIndex,
-        (idx) => this.selectLevel(idx),
-        this.unlockedLevels
-      );
-    }
+    this.progress.recordLevelCompletion({
+      levelId: this.currentLevel.id,
+      score: this.score,
+      accuracy: this.getAccuracyPercent(),
+      maxCombo: this.maxCombo,
+    });
+    this.unlockedLevels = this.progress.data.unlockedLevels;
+    this.ui.buildLevelSelector(
+      LEVELS,
+      this.currentLevelIndex,
+      (idx) => this.selectLevel(idx),
+      this.unlockedLevels
+    );
   }
 
   _bindEvents() {
@@ -726,12 +762,7 @@ export class GameEngine {
   }
 
   getPerformanceGrade() {
-    const acc = this.getAccuracyPercent();
-    if (acc >= 95) return "S";
-    if (acc >= 85) return "A";
-    if (acc >= 70) return "B";
-    if (acc >= 55) return "C";
-    return "D";
+    return computeGrade(this.getAccuracyPercent());
   }
 
   _getTutorialHint() {
