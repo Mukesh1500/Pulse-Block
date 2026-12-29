@@ -30,6 +30,7 @@ export class UIManager {
     this.completeScore = document.getElementById("complete-score");
     this.completeAccuracy = document.getElementById("complete-accuracy");
     this.completeMaxCombo = document.getElementById("complete-max-combo");
+    this.completeGrade = document.getElementById("complete-grade");
     this.completeChargesWrap = document.getElementById("complete-charges-wrap");
     this.completeCharges = document.getElementById("complete-charges");
     this.gameOverReason = document.getElementById("gameover-reason");
@@ -101,6 +102,7 @@ export class UIManager {
       if (this.completeScore) this.completeScore.textContent = String(snapshot.score);
       if (this.completeAccuracy) this.completeAccuracy.textContent = `${snapshot.accuracy}%`;
       if (this.completeMaxCombo) this.completeMaxCombo.textContent = String(snapshot.maxCombo ?? 0);
+      if (this.completeGrade) this.completeGrade.textContent = snapshot.grade || "A";
       if (this.completeChargesWrap && this.completeCharges) {
         const hasCharges = typeof snapshot.attackCharges === "number";
         this.completeChargesWrap.classList.toggle("hidden", !hasCharges);

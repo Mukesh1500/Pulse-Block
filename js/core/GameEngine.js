@@ -467,7 +467,10 @@ export class GameEngine {
     const activePhase = beatState?.isActive ? beatState.beatPhase : 0;
     // Evaluate timing against this specific block's assigned rhythm pattern
     const judgement = this.rhythm
-      ? this.rhythm.evaluateTimingForPattern(target.pattern)
+      ? this.rhythm.evaluateTimingForPattern(
+          target.pattern,
+          this.currentLevel.goodWindowMs ?? null
+        )
       : { rating: "GOOD", offsetMs: 0, absOffsetMs: 0 };
 
     const onValidTiming =
@@ -630,6 +633,15 @@ export class GameEngine {
     return Math.round((this.accuracyPoints / this.attemptCount) * 100);
   }
 
+  getPerformanceGrade() {
+    const acc = this.getAccuracyPercent();
+    if (acc >= 95) return "S";
+    if (acc >= 85) return "A";
+    if (acc >= 70) return "B";
+    if (acc >= 55) return "C";
+    return "D";
+  }
+
   _getTutorialHint() {
     if (this._tempoWarning) return this._tempoWarning;
     if (this._earlyGoalNotice) return this._earlyGoalNotice;
@@ -693,6 +705,7 @@ export class GameEngine {
       maxCombo: this.maxCombo,
       multiplier: this.getScoreMultiplier(),
       accuracy: this.getAccuracyPercent(),
+      grade: this.getPerformanceGrade(),
       remainingBlocks: this.getRemainingBlocksCount(),
       totalBlocks: this.pulseBlocks.length,
       unlockedLevels: this.unlockedLevels,
