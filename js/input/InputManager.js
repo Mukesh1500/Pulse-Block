@@ -20,6 +20,7 @@ export class InputManager {
     this.touchContainer = touchContainer;
 
     this._moveHandlers = new Set();
+    this._actionHandlers = new Set();
     this._pauseHandlers = new Set();
     this._restartHandlers = new Set();
     this._confirmHandlers = new Set();
@@ -45,6 +46,10 @@ export class InputManager {
 
   onMove(handler) {
     this._moveHandlers.add(handler);
+  }
+
+  onAction(handler) {
+    this._actionHandlers.add(handler);
   }
 
   onPause(handler) {
@@ -83,7 +88,16 @@ export class InputManager {
       return;
     }
 
-    if (event.code === "Enter" || event.code === "Space") {
+    if (event.code === "Space") {
+      if (event.repeat) return; // Prevent held key spamming
+      const targetTag = event.target?.tagName;
+      if (targetTag === "BUTTON") return;
+      event.preventDefault();
+      for (const h of this._actionHandlers) h();
+      return;
+    }
+
+    if (event.code === "Enter") {
       const targetTag = event.target?.tagName;
       if (targetTag === "BUTTON") return;
       event.preventDefault();
@@ -118,6 +132,10 @@ export class InputManager {
   }
 
   _onDpadClick(event) {
+    if (event.target.closest("[data-action='break']")) {
+      for (const h of this._actionHandlers) h();
+      return;
+    }
     const btn = event.target.closest("[data-dir]");
     if (!btn) return;
     this._emitMove(btn.dataset.dir);

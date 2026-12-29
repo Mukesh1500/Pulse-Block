@@ -377,6 +377,80 @@ export class RhythmEngine {
     return buffer;
   }
 
+  /**
+   * Plays a crisp neon shatter + chime SFX when a PulseBlock is broken.
+   * @param {"PERFECT" | "GOOD"} rating
+   */
+  playBreakSfx(rating = "GOOD") {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    const now = ctx.currentTime;
+
+    // Harmonic chime
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    const baseFreq = rating === "PERFECT" ? 880 : 660;
+    osc.frequency.setValueAtTime(baseFreq, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.5, now + 0.09);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(rating === "PERFECT" ? 0.55 : 0.4, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.24);
+
+    // Filtered noise shatter
+    if (this.noiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.setValueAtTime(2800, now);
+      filter.frequency.exponentialRampToValueAtTime(900, now + 0.16);
+      filter.Q.setValueAtTime(1.2, now);
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.001, now);
+      nGain.gain.linearRampToValueAtTime(0.45, now + 0.005);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+      src.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(this.masterGain);
+      src.start(now);
+      src.stop(now + 0.19);
+    }
+  }
+
+  /**
+   * Plays a muted low thud when a break attempt misses or hits an inactive block.
+   */
+  playMissSfx() {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(68, now + 0.12);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.22, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.15);
+  }
+
   destroy() {
     this.stop();
     if (this.ctx) {

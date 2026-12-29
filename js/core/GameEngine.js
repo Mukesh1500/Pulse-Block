@@ -2,6 +2,8 @@ import { DIRECTIONS, GAME_CONFIG, GAME_STATES, TILE_TYPES } from "../config/game
 import { LEVELS, getLevelByIndex } from "../config/levels/index.js";
 import { Grid } from "../entities/Grid.js";
 import { Player } from "../entities/Player.js";
+import { PulseBlock } from "../entities/PulseBlock.js";
+import { ParticleSystem } from "../rendering/ParticleSystem.js";
 import { GameLoop } from "./GameLoop.js";
 import { StateMachine } from "./StateMachine.js";
 
@@ -32,6 +34,9 @@ export class GameEngine {
     this.gameOverReason = "";
     this.lastJudgement = null;
     this.judgementTimer = 0;
+    this.pulseBlocks = [];
+    this.particles = new ParticleSystem();
+    this._lastBreakBeatIndex = -1;
 
     this.loop = new GameLoop({
       maxDeltaSeconds: GAME_CONFIG.maxDeltaSeconds,
@@ -59,6 +64,11 @@ export class GameEngine {
     this.input.onMove((dirKey) => {
       if (!this.state.is(GAME_STATES.PLAYING)) return;
       this.tryMovePlayer(dirKey);
+    });
+
+    this.input.onAction(() => {
+      if (!this.state.is(GAME_STATES.PLAYING)) return;
+      this.tryBreakNearbyBlock();
     });
 
     this.input.onPause(() => {
@@ -114,10 +124,45 @@ export class GameEngine {
     this.gameOverReason = "";
     this.lastJudgement = null;
     this.judgementTimer = 0;
+    this.pulseBlocks = [];
+    this.particles.clear();
+    this._lastBreakBeatIndex = -1;
+    this._spawnPulseBlocks();
     if (this.rhythm) {
       this.rhythm.setBpm(this.currentLevel.bpm);
     }
     this.ui.updateHud(this.getSnapshot());
+  }
+
+  _spawnPulseBlocks() {
+    this.pulseBlocks = [];
+    let counter = 0;
+    for (let y = 0; y < this.grid.rows; y += 1) {
+      for (let x = 0; x < this.grid.cols; x += 1) {
+        if (this.grid.getTile(x, y) === TILE_TYPES.PULSE_NODE) {
+          this.pulseBlocks.push(
+            new PulseBlock({
+              x,
+              y,
+              assignedBeat: counter % 4,
+            })
+          );
+          counter += 1;
+        }
+      }
+    }
+  }
+
+  _getAliveBlockAt(x, y) {
+    return this.pulseBlocks.find((b) => b.alive && b.x === x && b.y === y) || null;
+  }
+
+  _getNearbyBlocks() {
+    return this.pulseBlocks.filter((b) => {
+      if (!b.alive) return false;
+      const dist = Math.abs(b.x - this.player.gridX) + Math.abs(b.y - this.player.gridY);
+      return dist === 1;
+    });
   }
 
   startGame(levelIndex = 0) {
@@ -175,7 +220,7 @@ export class GameEngine {
     const targetX = this.player.gridX + dir.dx;
     const targetY = this.player.gridY + dir.dy;
 
-    if (!this.grid.isWalkable(targetX, targetY)) {
+    if (!this.grid.isWalkable(targetX, targetY) || this._getAliveBlockAt(targetX, targetY)) {
       this.player.bump(dir.dx, dir.dy);
       return;
     }
@@ -183,6 +228,55 @@ export class GameEngine {
     this.player.moveTo(targetX, targetY);
     this.moves += 1;
     this.ui.updateHud(this.getSnapshot());
+  }
+
+  tryBreakNearbyBlock() {
+    const beatState = this.rhythm ? this.rhythm.getBeatState() : null;
+
+    // Prevent repeated input from exploiting a single beat
+    if (beatState?.isActive && beatState.beatIndex === this._lastBreakBeatIndex) {
+      return;
+    }
+    if (beatState?.isActive) {
+      this._lastBreakBeatIndex = beatState.beatIndex;
+    }
+
+    const nearby = this._getNearbyBlocks();
+    if (nearby.length === 0) {
+      const judgement = this.rhythm
+        ? { ...this.rhythm.evaluateTiming(), rating: "MISS" }
+        : { rating: "MISS", offsetMs: 0, absOffsetMs: 0 };
+      this.lastJudgement = judgement;
+      this.judgementTimer = 0.6;
+      this.rhythm?.playMissSfx();
+      return;
+    }
+
+    // Prefer a block whose assigned beat matches the current beat
+    const activeBeat = beatState?.isActive ? beatState.beatInBar : 0;
+    const target =
+      nearby.find((b) => b.isActiveOnBeat(activeBeat)) || nearby[0];
+
+    const judgement = this.rhythm
+      ? this.rhythm.evaluateTiming()
+      : { rating: "GOOD", offsetMs: 0, absOffsetMs: 0 };
+
+    const onValidTiming =
+      judgement.rating === "PERFECT" || judgement.rating === "GOOD";
+    const blockIsActive = target.isActiveOnBeat(activeBeat);
+
+    if (onValidTiming && blockIsActive) {
+      target.destroy();
+      this.particles.emitBurst(target.x, target.y, target.color, 20);
+      this.rhythm?.playBreakSfx(judgement.rating);
+      this.lastJudgement = judgement;
+      this.judgementTimer = 0.7;
+    } else {
+      target.triggerShake();
+      this.rhythm?.playMissSfx();
+      this.lastJudgement = { ...judgement, rating: "MISS" };
+      this.judgementTimer = 0.65;
+    }
   }
 
   update(dt, _elapsed) {
@@ -194,6 +288,11 @@ export class GameEngine {
         this.lastJudgement = null;
       }
     }
+
+    for (const block of this.pulseBlocks) {
+      block.update(dt);
+    }
+    this.particles.update(dt);
 
     const finishedMove = this.player.update(dt);
 
@@ -223,6 +322,8 @@ export class GameEngine {
       elapsed,
       state: this.state.current,
       beatState,
+      pulseBlocks: this.pulseBlocks,
+      particles: this.particles,
       judgement: this.lastJudgement,
       judgementAlpha: Math.min(1, this.judgementTimer / 0.25),
     });

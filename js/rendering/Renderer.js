@@ -35,7 +35,17 @@ export class Renderer {
   /**
    * Renders the full game frame.
    */
-  render({ grid, player, level, elapsed, beatState = null, judgement = null, judgementAlpha = 0 }) {
+  render({
+    grid,
+    player,
+    level,
+    elapsed,
+    beatState = null,
+    pulseBlocks = [],
+    particles = null,
+    judgement = null,
+    judgementAlpha = 0,
+  }) {
     const ctx = this.ctx;
     const theme = GAME_CONFIG.theme;
     const accent = level?.themeAccent || theme.playerCore;
@@ -80,9 +90,19 @@ export class Renderer {
       }
     }
 
+    // 3b. Draw breakable PulseBlocks pulsing on their assigned musical beat
+    if (pulseBlocks && pulseBlocks.length > 0) {
+      this._drawPulseBlocks(ctx, pulseBlocks, originX, originY, tileSize, beatState, player);
+    }
+
     // 4. Draw player sprite
     if (player) {
       this._drawPlayer(ctx, player, originX, originY, tileSize, pulse, theme);
+    }
+
+    // 4b. Draw destruction particles
+    if (particles && particles.particles.length > 0) {
+      this._drawParticles(ctx, particles, originX, originY, tileSize);
     }
 
     // 5. Draw synchronized beat progress indicator
@@ -129,6 +149,77 @@ export class Renderer {
     grad.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.width, this.height);
+    ctx.restore();
+  }
+
+  _drawPulseBlocks(ctx, pulseBlocks, originX, originY, tileSize, beatState, player) {
+    for (const block of pulseBlocks) {
+      if (!block.alive) continue;
+
+      const blockPulse = block.getVisualPulse(beatState);
+      const isActive = beatState?.isActive && block.isActiveOnBeat(beatState.beatInBar);
+      const inRange =
+        player && Math.abs(block.x - player.gridX) + Math.abs(block.y - player.gridY) === 1;
+
+      const shakeX =
+        block.shakeTimer > 0 ? Math.sin(block.shakeTimer * 85) * 4 : 0;
+
+      const cx = originX + (block.x + 0.5) * tileSize + shakeX;
+      const cy = originY + (block.y + 0.5) * tileSize;
+      const scale = 1 + blockPulse * 0.14;
+      const size = tileSize * 0.68 * scale;
+      const half = size / 2;
+      const r = Math.max(5, Math.floor(size * 0.2));
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      if (inRange) {
+        // Subtle dashed targeting ring when player is in attack range
+        ctx.strokeStyle = isActive ? "#39ff14" : "rgba(255, 255, 255, 0.32)";
+        ctx.lineWidth = isActive ? 2 : 1.2;
+        ctx.setLineDash([4, 4]);
+        this._roundRect(ctx, -half - 4, -half - 4, size + 8, size + 8, r + 3);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.shadowColor = block.color;
+      ctx.shadowBlur = isActive ? 18 + blockPulse * 14 : 6;
+      this._roundRect(ctx, -half, -half, size, size, r);
+      ctx.fillStyle = isActive ? block.color : `${block.color}44`;
+      ctx.fill();
+
+      ctx.lineWidth = isActive ? 2.5 : 1.6;
+      ctx.strokeStyle = isActive ? "#ffffff" : block.color;
+      ctx.stroke();
+
+      // Assigned beat number (1..4)
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = isActive ? "#06070d" : "#e8f4ff";
+      ctx.font = `800 ${Math.max(11, Math.floor(tileSize * 0.28))}px "Cascadia Code", "Consolas", monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(block.assignedBeat + 1), 0, 1);
+
+      ctx.restore();
+    }
+  }
+
+  _drawParticles(ctx, particleSystem, originX, originY, tileSize) {
+    ctx.save();
+    for (const p of particleSystem.particles) {
+      const alpha = Math.max(0, p.life / p.maxLife);
+      const px = originX + p.x * tileSize;
+      const py = originY + p.y * tileSize;
+      const sz = Math.max(2, p.size * tileSize * alpha);
+
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 8;
+      ctx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+    }
     ctx.restore();
   }
 
