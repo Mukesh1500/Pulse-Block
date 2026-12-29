@@ -3,6 +3,7 @@ import { LEVELS, getLevelByIndex } from "../config/levels/index.js";
 import { Grid } from "../entities/Grid.js";
 import { Hazard } from "../entities/Hazard.js";
 import { Player } from "../entities/Player.js";
+import { ResonanceCore } from "../entities/ResonanceCore.js";
 import { PulseBlock } from "../entities/PulseBlock.js";
 import { Barrier, Switch } from "../entities/Switch.js";
 import { ParticleSystem } from "../rendering/ParticleSystem.js";
@@ -46,6 +47,7 @@ export class GameEngine {
     this.switches = [];
     this.barriers = [];
     this.hazards = [];
+    this.resonanceCore = null;
     this.health = null;
     this.maxHealth = null;
     this.immunityTimer = 0;
@@ -181,6 +183,19 @@ export class GameEngine {
     this._spawnPulseBlocks();
     this._spawnSwitchesAndBarriers();
     this.hazards = (this.currentLevel.hazards || []).map((h) => new Hazard(h));
+    if (this.currentLevel.hasResonanceCore) {
+      const pos = this.currentLevel.resonanceCorePos || {
+        x: Math.floor(this.grid.cols / 2),
+        y: Math.floor(this.grid.rows / 2),
+      };
+      this.resonanceCore = new ResonanceCore({
+        x: pos.x,
+        y: pos.y,
+        maxHp: this.currentLevel.resonanceCoreHp || 8,
+      });
+    } else {
+      this.resonanceCore = null;
+    }
     this.maxHealth =
       typeof this.currentLevel.maxHealth === "number" ? this.currentLevel.maxHealth : null;
     this.health = this.maxHealth;
@@ -396,6 +411,10 @@ export class GameEngine {
         if (sw.onPlayerEnter()) {
           switchChanged = true;
           this.rhythm?.playSwitchSfx(sw.active);
+          if (this.resonanceCore?.active && this.resonanceCore.shielded) {
+            this.resonanceCore.shielded = false;
+            this.particles.emitBurst(this.resonanceCore.x, this.resonanceCore.y, "#00f0ff", 16);
+          }
           if (sw.active && typeof sw.openDurationBeats === "number" && beatState?.isActive) {
             for (const tid of sw.targetIds) {
               const bar = this.barriers.find((b) => b.id === tid);
@@ -421,6 +440,61 @@ export class GameEngine {
     }
     if (beatState?.isActive) {
       this._lastBreakBeatIndex = beatState.beatIndex;
+    }
+
+    // Resonance Core boss attack handling (±45ms PERFECT / ±80ms GOOD)
+    if (this.resonanceCore?.active) {
+      if (this.resonanceCore.shielded) {
+        this.resonanceCore.triggerShake();
+        this.rhythm?.playMissSfx();
+        this.lastJudgement = { rating: "LOCKED", offsetMs: 0, absOffsetMs: 0 };
+        this.judgementTimer = 0.7;
+        this.ui.updateHud(this.getSnapshot());
+        return;
+      }
+
+      const raw = this.rhythm
+        ? this.rhythm.evaluateTimingForPattern(this.resonanceCore.pattern, this.resonanceCore.goodMs)
+        : { rating: "GOOD", offsetMs: 0, absOffsetMs: 0 };
+      const absMs = Math.abs(raw.offsetMs);
+      const coreRating =
+        absMs <= this.resonanceCore.perfectMs
+          ? "PERFECT"
+          : absMs <= this.resonanceCore.goodMs
+            ? "GOOD"
+            : "MISS";
+
+      this.attemptCount += 1;
+      if (coreRating === "PERFECT" || coreRating === "GOOD") {
+        this.resonanceCore.takeHit();
+        this.combo += 1;
+        if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+        const basePts = coreRating === "PERFECT" ? 500 : 250;
+        this.score += basePts * this.getScoreMultiplier();
+        this.accuracyPoints += coreRating === "PERFECT" ? 1.0 : 0.65;
+        this.rhythm?.playBreakSfx(coreRating);
+        this.particles.emitBurst(
+          this.resonanceCore.x,
+          this.resonanceCore.y,
+          this.resonanceCore.color,
+          this.resonanceCore.destroyed ? 48 : 22
+        );
+        this.lastJudgement = { ...raw, rating: coreRating };
+        this.judgementTimer = 0.75;
+        if (this.resonanceCore.destroyed) {
+          this._unlockNextLevel();
+          this.rhythm?.pause();
+          this.state.transition(GAME_STATES.LEVEL_COMPLETE);
+        }
+      } else {
+        this.combo = 0;
+        this.resonanceCore.triggerShake();
+        this.rhythm?.playMissSfx();
+        this.lastJudgement = { ...raw, rating: "MISS" };
+        this.judgementTimer = 0.65;
+      }
+      this.ui.updateHud(this.getSnapshot());
+      return;
     }
 
     const nearby = this._getNearbyBlocks();
@@ -583,6 +657,19 @@ export class GameEngine {
     for (const block of this.pulseBlocks) {
       block.update(dt);
     }
+    if (this.resonanceCore) {
+      this.resonanceCore.update(dt);
+      if (
+        this.state.is(GAME_STATES.PLAYING) &&
+        !this.resonanceCore.active &&
+        !this.resonanceCore.destroyed &&
+        this.getRemainingBlocksCount() === 0
+      ) {
+        this.resonanceCore.spawn();
+        this.particles.emitBurst(this.resonanceCore.x, this.resonanceCore.y, "#00f0ff", 32);
+        this.ui.updateHud(this.getSnapshot());
+      }
+    }
     for (const sw of this.switches) {
       sw.update(dt);
     }
@@ -595,7 +682,12 @@ export class GameEngine {
       const remaining = this.getRemainingBlocksCount();
 
       if (tile === TILE_TYPES.GOAL) {
-        if (this.currentLevel.requireAllBlocks && remaining > 0) {
+        if (this.resonanceCore && !this.resonanceCore.destroyed) {
+          this._earlyGoalNotice = this.resonanceCore.active
+            ? `Destroy the Resonance Core (${this.resonanceCore.hp} hits left)!`
+            : `Destroy all ${remaining} blocks to awaken the Resonance Core!`;
+          this.ui.updateHud(this.getSnapshot());
+        } else if (this.currentLevel.requireAllBlocks && remaining > 0) {
           this._earlyGoalNotice = `Destroy all ${remaining} remaining pulse blocks before exiting!`;
           this.ui.updateHud(this.getSnapshot());
         } else {
@@ -656,6 +748,61 @@ export class GameEngine {
 
     const remaining = this.getRemainingBlocksCount();
     const total = this.pulseBlocks.length;
+    // Resonance Core boss attack handling (±45ms PERFECT / ±80ms GOOD)
+    if (this.resonanceCore?.active) {
+      if (this.resonanceCore.shielded) {
+        this.resonanceCore.triggerShake();
+        this.rhythm?.playMissSfx();
+        this.lastJudgement = { rating: "LOCKED", offsetMs: 0, absOffsetMs: 0 };
+        this.judgementTimer = 0.7;
+        this.ui.updateHud(this.getSnapshot());
+        return;
+      }
+
+      const raw = this.rhythm
+        ? this.rhythm.evaluateTimingForPattern(this.resonanceCore.pattern, this.resonanceCore.goodMs)
+        : { rating: "GOOD", offsetMs: 0, absOffsetMs: 0 };
+      const absMs = Math.abs(raw.offsetMs);
+      const coreRating =
+        absMs <= this.resonanceCore.perfectMs
+          ? "PERFECT"
+          : absMs <= this.resonanceCore.goodMs
+            ? "GOOD"
+            : "MISS";
+
+      this.attemptCount += 1;
+      if (coreRating === "PERFECT" || coreRating === "GOOD") {
+        this.resonanceCore.takeHit();
+        this.combo += 1;
+        if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+        const basePts = coreRating === "PERFECT" ? 500 : 250;
+        this.score += basePts * this.getScoreMultiplier();
+        this.accuracyPoints += coreRating === "PERFECT" ? 1.0 : 0.65;
+        this.rhythm?.playBreakSfx(coreRating);
+        this.particles.emitBurst(
+          this.resonanceCore.x,
+          this.resonanceCore.y,
+          this.resonanceCore.color,
+          this.resonanceCore.destroyed ? 48 : 22
+        );
+        this.lastJudgement = { ...raw, rating: coreRating };
+        this.judgementTimer = 0.75;
+        if (this.resonanceCore.destroyed) {
+          this._unlockNextLevel();
+          this.rhythm?.pause();
+          this.state.transition(GAME_STATES.LEVEL_COMPLETE);
+        }
+      } else {
+        this.combo = 0;
+        this.resonanceCore.triggerShake();
+        this.rhythm?.playMissSfx();
+        this.lastJudgement = { ...raw, rating: "MISS" };
+        this.judgementTimer = 0.65;
+      }
+      this.ui.updateHud(this.getSnapshot());
+      return;
+    }
+
     const nearby = this._getNearbyBlocks();
 
     if (remaining === 0) {
@@ -683,6 +830,7 @@ export class GameEngine {
       switches: this.switches,
       barriers: this.barriers,
       hazards: this.hazards,
+      resonanceCore: this.resonanceCore,
       playerImmune: this.immunityTimer > 0,
       particles: this.particles,
       judgement: this.lastJudgement,

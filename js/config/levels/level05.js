@@ -15,12 +15,15 @@ export default Object.freeze({
     { atMeasure: 8, bpm: 160 }, // Beat 32
   ],
   moveLimit: null,
-  attackCharges: 30, // Strict resource cap: 30 charges for 24 required blocks (6-mistake buffer)
+  attackCharges: 40, // 24 standard blocks + 8 Resonance Core hits = 32 required (8-mistake buffer)
   maxHealth: 3,
   requireAllBlocks: true,
+  hasResonanceCore: true,
+  resonanceCorePos: { x: 6, y: 3 },
+  resonanceCoreHp: 8,
   showPatternLegend: true,
   themeAccent: "#39ff14",
-  briefing: "FINALE: 24 targets, 30 charges, 140→160 BPM. Use switches, dodge hazards & avoid × decoys!",
+  briefing: "FINALE: 24 targets + Resonance Core (8 hits, ±45/±80ms). 40 charges, 140→160 BPM!",
   // Legend: 0=empty, 1=floor, 2=wall, 3=start, 4=goal, 5=static pulse block (20 static + 4 moving = 24)
   grid: [
     [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],

@@ -46,6 +46,7 @@ export class Renderer {
     switches = [],
     barriers = [],
     hazards = [],
+    resonanceCore = null,
     playerImmune = false,
     particles = null,
     judgement = null,
@@ -108,6 +109,11 @@ export class Renderer {
     // 3b. Draw breakable PulseBlocks pulsing on their assigned musical beat
     if (pulseBlocks && pulseBlocks.length > 0) {
       this._drawPulseBlocks(ctx, pulseBlocks, originX, originY, tileSize, beatState, player);
+    }
+
+    // 3c. Draw final Resonance Core when active
+    if (resonanceCore?.active) {
+      this._drawResonanceCore(ctx, resonanceCore, originX, originY, tileSize, beatState);
     }
 
     // 4. Draw player sprite (blink subtly during temporary damage immunity)
@@ -533,6 +539,44 @@ export class Renderer {
 
       ctx.restore();
     }
+  }
+
+  _drawResonanceCore(ctx, core, originX, originY, tileSize, beatState) {
+    const pulse = beatState?.isActive ? beatState.pulse : 0.5;
+    const shakeX = core.shakeTimer > 0 ? Math.sin(core.shakeTimer * 95) * 6 : 0;
+    const cx = originX + (core.x + 0.5) * tileSize + shakeX;
+    const cy = originY + (core.y + 0.5) * tileSize;
+    const baseR = tileSize * (0.48 + pulse * 0.14);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer stability ring
+    ctx.strokeStyle = core.shielded ? "#ffb703" : core.color;
+    ctx.lineWidth = 3;
+    ctx.shadowColor = core.shielded ? "#ffb703" : core.color;
+    ctx.shadowBlur = 18 + pulse * 14;
+    if (core.shielded) ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, baseR + 10, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Core orb
+    ctx.fillStyle = core.color;
+    ctx.beginPath();
+    ctx.arc(0, 0, baseR * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+
+    // HP & pattern indicator
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#06070d";
+    ctx.font = `800 ${Math.max(12, Math.floor(tileSize * 0.34))}px "Cascadia Code", monospace`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(core.shielded ? "SW" : String(core.hp), 0, 1);
+
+    ctx.restore();
   }
 
   _drawParticles(ctx, particleSystem, originX, originY, tileSize) {
