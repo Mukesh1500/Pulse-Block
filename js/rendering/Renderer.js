@@ -35,14 +35,14 @@ export class Renderer {
   /**
    * Renders the full game frame.
    */
-  render({ grid, player, level, elapsed }) {
+  render({ grid, player, level, elapsed, beatState = null, judgement = null, judgementAlpha = 0 }) {
     const ctx = this.ctx;
     const theme = GAME_CONFIG.theme;
     const accent = level?.themeAccent || theme.playerCore;
 
     // 1. Background
     ctx.clearRect(0, 0, this.width, this.height);
-    this._drawBackdrop(ctx, elapsed, accent);
+    this._drawBackdrop(ctx, elapsed, accent, beatState);
 
     if (!grid) return;
 
@@ -62,9 +62,11 @@ export class Renderer {
     const originX = Math.floor((this.width - boardW) / 2);
     const originY = Math.floor((this.height - boardH) / 2);
 
-    // Subtle visual pulse derived from level BPM (cosmetic only in Phase 01)
-    const bps = (level?.bpm || 100) / 60;
-    const pulse = 0.5 + 0.5 * Math.sin(elapsed * bps * Math.PI * 2);
+    // Authoritative pulse from Web Audio RhythmEngine when active; gentle idle fallback in menu
+    const bps = (level?.bpm || 80) / 60;
+    const pulse = beatState?.isActive
+      ? beatState.pulse
+      : 0.5 + 0.5 * Math.sin(elapsed * bps * Math.PI * 2);
 
     // 3. Draw tiles
     for (let y = 0; y < grid.rows; y += 1) {
@@ -82,15 +84,26 @@ export class Renderer {
     if (player) {
       this._drawPlayer(ctx, player, originX, originY, tileSize, pulse, theme);
     }
+
+    // 5. Draw synchronized beat progress indicator
+    if (beatState?.isActive) {
+      this._drawBeatIndicator(ctx, beatState, accent, theme);
+    }
+
+    // 6. Draw timing judgement feedback (PERFECT / GOOD / MISS)
+    if (judgement && judgementAlpha > 0) {
+      this._drawJudgement(ctx, judgement, judgementAlpha, theme);
+    }
   }
 
-  _drawBackdrop(ctx, elapsed, accent) {
+  _drawBackdrop(ctx, elapsed, accent, beatState) {
     // Faint drifting cyber-grid lines in the background
     const spacing = 44;
     const offset = (elapsed * 10) % spacing;
 
     ctx.save();
-    ctx.strokeStyle = "rgba(0, 240, 255, 0.045)";
+    const pulseBoost = beatState?.isActive ? beatState.pulse * 0.04 : 0;
+    ctx.strokeStyle = `rgba(0, 240, 255, ${(0.045 + pulseBoost).toFixed(3)})`;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = -spacing + offset; x < this.width; x += spacing) {
@@ -112,10 +125,104 @@ export class Renderer {
       this.height / 2,
       Math.max(this.width, this.height) * 0.5
     );
-    grad.addColorStop(0, `${accent}18`);
+    grad.addColorStop(0, `${accent}${beatState?.isActive ? Math.round(18 + beatState.pulse * 22).toString(16).padStart(2, "0") : "18"}`);
     grad.addColorStop(1, "rgba(0, 0, 0, 0)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.width, this.height);
+    ctx.restore();
+  }
+
+  _drawBeatIndicator(ctx, beatState, accent, theme) {
+    const barW = Math.min(340, this.width * 0.68);
+    const barH = 8;
+    const x = Math.floor((this.width - barW) / 2);
+    const y = this.height - 28;
+    const midX = x + barW / 2;
+
+    ctx.save();
+
+    // Outer track
+    this._roundRect(ctx, x, y, barW, barH, 4);
+    ctx.fillStyle = "rgba(13, 19, 36, 0.9)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0, 240, 255, 0.28)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Timing tolerance bands around center target
+    const halfBeatMs = (beatState.secondsPerBeat * 1000) / 2;
+    const goodFrac = Math.min(1, GAME_CONFIG.rhythm.goodMs / halfBeatMs);
+    const perfectFrac = Math.min(1, GAME_CONFIG.rhythm.perfectMs / halfBeatMs);
+
+    const goodW = (barW / 2) * goodFrac;
+    ctx.fillStyle = "rgba(0, 240, 255, 0.18)";
+    ctx.fillRect(midX - goodW, y + 1, goodW * 2, barH - 2);
+
+    const perfectW = (barW / 2) * perfectFrac;
+    ctx.fillStyle = "rgba(57, 255, 20, 0.28)";
+    ctx.fillRect(midX - perfectW, y + 1, perfectW * 2, barH - 2);
+
+    // Sweeping pulse markers converging from both edges to center on each beat
+    const travel = (barW / 2) * beatState.beatPhase;
+    const leftMarkerX = x + travel;
+    const rightMarkerX = x + barW - travel;
+
+    ctx.fillStyle = accent;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 10;
+    ctx.fillRect(leftMarkerX - 2, y - 3, 4, barH + 6);
+    ctx.fillRect(rightMarkerX - 2, y - 3, 4, barH + 6);
+
+    // Center target diamond / tick synchronized to beat pulse
+    const centerRadius = 5 + beatState.pulse * 4;
+    ctx.fillStyle = beatState.pulse > 0.55 ? theme.judgementPerfect : theme.playerAccent;
+    ctx.shadowColor = theme.judgementPerfect;
+    ctx.shadowBlur = 8 + beatState.pulse * 12;
+    ctx.beginPath();
+    ctx.arc(midX, y + barH / 2, centerRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle 4-beat bar dots above indicator
+    const dotSpacing = 16;
+    const dotsStartX = midX - (dotSpacing * 3) / 2;
+    const dotsY = y - 14;
+    ctx.shadowBlur = 0;
+    for (let i = 0; i < 4; i += 1) {
+      const active = i === beatState.beatInBar;
+      ctx.fillStyle = active ? accent : "rgba(127, 148, 181, 0.3)";
+      ctx.beginPath();
+      ctx.arc(dotsStartX + i * dotSpacing, dotsY, active ? 3.8 : 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _drawJudgement(ctx, judgement, alpha, theme) {
+    const colorMap = {
+      PERFECT: theme.judgementPerfect,
+      GOOD: theme.judgementGood,
+      MISS: theme.judgementMiss,
+    };
+    const color = colorMap[judgement.rating] || theme.playerCore;
+    const sign = judgement.offsetMs >= 0 ? "+" : "";
+    const msText = `${sign}${Math.round(judgement.offsetMs)}ms`;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.font = '800 18px "Cascadia Code", "Consolas", monospace';
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
+    ctx.fillText(judgement.rating, this.width / 2, this.height - 62);
+
+    ctx.shadowBlur = 0;
+    ctx.font = '600 11px "Cascadia Code", "Consolas", monospace';
+    ctx.fillStyle = "rgba(232, 244, 255, 0.78)";
+    ctx.fillText(msText, this.width / 2, this.height - 46);
     ctx.restore();
   }
 

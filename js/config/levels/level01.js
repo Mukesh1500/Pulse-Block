@@ -5,7 +5,7 @@
 export default Object.freeze({
   id: 1,
   name: "IGNITION",
-  bpm: 100,
+  bpm: 80,
   moveLimit: 24,
   themeAccent: "#00f0ff",
   // Legend: 0=empty, 1=floor, 2=wall, 3=start, 4=goal, 5=pulse node

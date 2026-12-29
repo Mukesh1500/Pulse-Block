@@ -35,6 +35,13 @@ export const GAME_CONFIG = Object.freeze({
   minTileSize: 28,
   maxTileSize: 88,
   swipeThresholdPx: 28,       // Minimum touch swipe distance
+  rhythm: Object.freeze({
+    perfectMs: 70,            // ±70ms for PERFECT
+    goodMs: 150,              // ±150ms for GOOD
+    scheduleAheadTime: 0.12,  // Lookahead window in seconds
+    schedulerIntervalMs: 25,  // Scheduler timer interval
+    masterVolume: 0.35,
+  }),
   theme: Object.freeze({
     background: "#06070d",
     gridLine: "rgba(0, 240, 255, 0.16)",
@@ -49,5 +56,8 @@ export const GAME_CONFIG = Object.freeze({
     playerCore: "#00f0ff",
     playerAccent: "#ffffff",
     playerGlow: "rgba(0, 240, 255, 0.75)",
+    judgementPerfect: "#39ff14",
+    judgementGood: "#00f0ff",
+    judgementMiss: "#ff3b5c",
   }),
 });
