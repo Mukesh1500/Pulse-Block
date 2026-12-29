@@ -442,7 +442,26 @@ export class Renderer {
         ctx.setLineDash([]);
       }
 
-      if (block.locked) {
+      if (block.isDecoy) {
+        // DECOY block: subtly pulses with hollow dashed outline and × mark
+        ctx.shadowColor = block.color;
+        ctx.shadowBlur = 4 + blockPulse * 8;
+        this._roundRect(ctx, -half, -half, size, size, r);
+        ctx.fillStyle = "rgba(13, 19, 36, 0.72)";
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = `${block.color}aa`;
+        ctx.setLineDash([5, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = `${block.color}cc`;
+        ctx.font = `800 ${Math.max(12, Math.floor(tileSize * 0.32))}px "Cascadia Code", "Consolas", monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("×", 0, 1);
+      } else if (block.locked) {
         // LOCKED block: dimmed steel fill, dashed outer border, crisp padlock glyph
         ctx.shadowBlur = 0;
         this._roundRect(ctx, -half, -half, size, size, r);
@@ -623,11 +642,16 @@ export class Renderer {
       GOOD: theme.judgementGood,
       MISS: theme.judgementMiss,
       LOCKED: "#ffb703",
+      DECOY: "#ff2e97",
     };
     const color = colorMap[judgement.rating] || theme.playerCore;
     const sign = judgement.offsetMs >= 0 ? "+" : "";
     const msText =
-      judgement.rating === "LOCKED" ? "ACTIVATE SWITCH" : `${sign}${Math.round(judgement.offsetMs)}ms`;
+      judgement.rating === "LOCKED"
+        ? "ACTIVATE SWITCH"
+        : judgement.rating === "DECOY"
+          ? "-100 PTS · AVOID ×"
+          : `${sign}${Math.round(judgement.offsetMs)}ms`;
 
     ctx.save();
     ctx.globalAlpha = alpha;

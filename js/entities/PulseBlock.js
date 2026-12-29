@@ -33,6 +33,7 @@ export class PulseBlock {
     path = null,
     moveMode = null,
     pattern = "single",
+    isDecoy = false,
   }) {
     this.x = x;
     this.y = y;
@@ -45,6 +46,7 @@ export class PulseBlock {
 
     this.assignedBeat = ((assignedBeat % 4) + 4) % 4;
     this.pattern = RHYTHM_PATTERNS[pattern] ? pattern : "single";
+    this.isDecoy = Boolean(isDecoy);
     this.color = color || RHYTHM_PATTERNS[this.pattern].color || BEAT_COLORS[this.assignedBeat];
     this.alive = true;
     this.locked = Boolean(locked);

@@ -13,7 +13,33 @@ export default Object.freeze({
   maxHealth: 3,
   requireAllBlocks: true,
   themeAccent: "#ffb703",
-  briefing: "Tempo shifts from 120 -> 140 -> 150 BPM on measure boundaries!",
+  briefing: "Avoid hollow × DECOY blocks (-100 pts)! Tempo shifts: 120 -> 140 -> 150 BPM.",
+  showPatternLegend: true,
+  decoyBlocks: [
+    { x: 3, y: 1, pattern: "every_beat" },
+    { x: 6, y: 3, pattern: "offbeat" },
+    { x: 2, y: 5, pattern: "every_second" },
+  ],
+  movingBlocks: [
+    {
+      moveMode: "horizontal",
+      pattern: "every_second",
+      assignedBeat: 0,
+      path: [
+        { x: 5, y: 1 },
+        { x: 6, y: 1 },
+      ],
+    },
+    {
+      moveMode: "vertical",
+      pattern: "offbeat",
+      assignedBeat: 1,
+      path: [
+        { x: 7, y: 2 },
+        { x: 7, y: 3 },
+      ],
+    },
+  ],
   grid: [
     [2, 2, 2, 2, 2, 2, 2, 2, 2],
     [2, 3, 1, 1, 2, 1, 1, 5, 2],

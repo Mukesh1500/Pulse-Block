@@ -234,6 +234,20 @@ export class GameEngine {
       );
       counter += 1;
     }
+
+    // Spawn decoy pulse blocks (appear to pulse, penalize if attacked, never required)
+    const decoyDefs = this.currentLevel.decoyBlocks || [];
+    for (const def of decoyDefs) {
+      this.pulseBlocks.push(
+        new PulseBlock({
+          x: def.x,
+          y: def.y,
+          assignedBeat: def.assignedBeat ?? 0,
+          pattern: def.pattern || "every_beat",
+          isDecoy: true,
+        })
+      );
+    }
   }
 
   _getAliveBlockAt(x, y) {
@@ -388,6 +402,20 @@ export class GameEngine {
     const activeBeat = beatState?.isActive ? beatState.beatInBar : 0;
     const target =
       nearby.find((b) => b.isActiveOnBeat(activeBeat)) || nearby[0];
+
+    // Decoy blocks are NOT valid destruction targets and apply a penalty if attacked
+    if (target.isDecoy) {
+      target.triggerShake();
+      this.combo = 0;
+      this.score = Math.max(0, this.score - 100);
+      this.rhythm?.playMissSfx();
+      this.lastJudgement = { rating: "DECOY", offsetMs: 0, absOffsetMs: 0 };
+      this.judgementTimer = 0.75;
+      this.attemptCount += 1;
+      this.ui.updateHud(this.getSnapshot());
+      this._checkInsufficientCharges();
+      return;
+    }
 
     // Locked blocks cannot be destroyed until their associated switch is activated
     if (target.locked) {
@@ -544,7 +572,7 @@ export class GameEngine {
   }
 
   getRemainingBlocksCount() {
-    return this.pulseBlocks.filter((b) => b.alive).length;
+    return this.pulseBlocks.filter((b) => b.alive && !b.isDecoy).length;
   }
 
   getAccuracyPercent() {
