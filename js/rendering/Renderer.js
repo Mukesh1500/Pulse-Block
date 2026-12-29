@@ -42,6 +42,8 @@ export class Renderer {
     elapsed,
     beatState = null,
     pulseBlocks = [],
+    switches = [],
+    barriers = [],
     particles = null,
     judgement = null,
     judgementAlpha = 0,
@@ -88,6 +90,11 @@ export class Renderer {
         const py = originY + y * tileSize;
         this._drawTile(ctx, tile, px, py, tileSize, pulse, accent, theme);
       }
+    }
+
+    // 3a. Draw visual conduit lines, floor switches, and linked barriers
+    if ((switches && switches.length > 0) || (barriers && barriers.length > 0)) {
+      this._drawSwitchesAndBarriers(ctx, switches, barriers, originX, originY, tileSize, pulse);
     }
 
     // 3b. Draw breakable PulseBlocks pulsing on their assigned musical beat
@@ -150,6 +157,124 @@ export class Renderer {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.width, this.height);
     ctx.restore();
+  }
+
+  _drawSwitchesAndBarriers(ctx, switches, barriers, originX, originY, tileSize, pulse) {
+    // 1. Visual conduit connections from each switch to its target barrier(s)
+    ctx.save();
+    for (const sw of switches) {
+      const sx = originX + (sw.x + 0.5) * tileSize;
+      const sy = originY + (sw.y + 0.5) * tileSize;
+
+      for (const targetId of sw.targetIds) {
+        const barrier = barriers.find((b) => b.id === targetId);
+        if (!barrier) continue;
+        const bx = originX + (barrier.x + 0.5) * tileSize;
+        const by = originY + (barrier.y + 0.5) * tileSize;
+
+        ctx.strokeStyle = sw.active ? sw.color : `${sw.color}55`;
+        ctx.lineWidth = sw.active ? 2.5 : 1.5;
+        ctx.setLineDash([6, 6]);
+        ctx.shadowColor = sw.color;
+        ctx.shadowBlur = sw.active ? 10 : 0;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 2. Floor switches (toggle & pressure)
+    for (const sw of switches) {
+      const cx = originX + (sw.x + 0.5) * tileSize;
+      const cy = originY + (sw.y + 0.5) * tileSize;
+      const r = tileSize * 0.28;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      // Activation ripple ring
+      if (sw.animTimer > 0) {
+        const rippleR = r + (1 - sw.animTimer) * tileSize * 0.45;
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = sw.animTimer * 0.7;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, rippleR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.shadowColor = sw.color;
+      ctx.shadowBlur = sw.active ? 14 + pulse * 8 : 5;
+      ctx.strokeStyle = sw.color;
+      ctx.lineWidth = 2;
+      ctx.fillStyle = sw.active ? sw.color : `${sw.color}28`;
+
+      if (sw.type === "toggle") {
+        // Diamond icon for toggle switch
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-r, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // Circular pad for pressure switch
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Label ("T" or "P")
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = sw.active ? "#06070d" : "#e8f4ff";
+      ctx.font = `700 ${Math.max(9, Math.floor(tileSize * 0.2))}px "Cascadia Code", monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(sw.type === "toggle" ? "T" : "P", 0, 1);
+
+      ctx.restore();
+    }
+
+    // 3. Linked barriers (closed = solid neon gate, open = faint dashed frame)
+    for (const barrier of barriers) {
+      const gap = Math.max(4, Math.floor(tileSize * 0.1));
+      const x = originX + barrier.x * tileSize + gap;
+      const y = originY + barrier.y * tileSize + gap;
+      const s = tileSize - gap * 2;
+      const r = Math.max(4, Math.floor(s * 0.14));
+
+      ctx.save();
+      this._roundRect(ctx, x, y, s, s, r);
+      if (barrier.open) {
+        ctx.strokeStyle = `${barrier.color}55`;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = `${barrier.color}38`;
+        ctx.fill();
+        ctx.strokeStyle = barrier.color;
+        ctx.lineWidth = 2.2;
+        ctx.shadowColor = barrier.color;
+        ctx.shadowBlur = 10;
+        ctx.stroke();
+
+        // Crossbars
+        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        ctx.moveTo(x + 6, y + s / 2);
+        ctx.lineTo(x + s - 6, y + s / 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
   }
 
   _drawPulseBlocks(ctx, pulseBlocks, originX, originY, tileSize, beatState, player) {

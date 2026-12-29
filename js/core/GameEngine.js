@@ -3,6 +3,7 @@ import { LEVELS, getLevelByIndex } from "../config/levels/index.js";
 import { Grid } from "../entities/Grid.js";
 import { Player } from "../entities/Player.js";
 import { PulseBlock } from "../entities/PulseBlock.js";
+import { Barrier, Switch } from "../entities/Switch.js";
 import { ParticleSystem } from "../rendering/ParticleSystem.js";
 import { GameLoop } from "./GameLoop.js";
 import { StateMachine } from "./StateMachine.js";
@@ -39,6 +40,8 @@ export class GameEngine {
     this.lastJudgement = null;
     this.judgementTimer = 0;
     this.pulseBlocks = [];
+    this.switches = [];
+    this.barriers = [];
     this.particles = new ParticleSystem();
     this._lastBreakBeatIndex = -1;
     this._earlyGoalNotice = "";
@@ -167,6 +170,7 @@ export class GameEngine {
     this._lastBreakBeatIndex = -1;
     this._earlyGoalNotice = "";
     this._spawnPulseBlocks();
+    this._spawnSwitchesAndBarriers();
     if (this.rhythm) {
       this.rhythm.setBpm(this.currentLevel.bpm);
     }
@@ -194,6 +198,25 @@ export class GameEngine {
 
   _getAliveBlockAt(x, y) {
     return this.pulseBlocks.find((b) => b.alive && b.x === x && b.y === y) || null;
+  }
+
+  _spawnSwitchesAndBarriers() {
+    this.switches = (this.currentLevel.switches || []).map((s) => new Switch(s));
+    this.barriers = (this.currentLevel.barriers || []).map((b) => new Barrier(b));
+    this._syncBarrierStates();
+  }
+
+  _getClosedBarrierAt(x, y) {
+    return this.barriers.find((b) => !b.open && b.x === x && b.y === y) || null;
+  }
+
+  _syncBarrierStates() {
+    for (const barrier of this.barriers) {
+      const linkedSwitches = this.switches.filter((s) =>
+        s.targetIds.includes(barrier.id)
+      );
+      barrier.open = linkedSwitches.some((s) => s.active);
+    }
   }
 
   _getNearbyBlocks() {
@@ -259,13 +282,36 @@ export class GameEngine {
     const targetX = this.player.gridX + dir.dx;
     const targetY = this.player.gridY + dir.dy;
 
-    if (!this.grid.isWalkable(targetX, targetY) || this._getAliveBlockAt(targetX, targetY)) {
+    if (
+      !this.grid.isWalkable(targetX, targetY) ||
+      this._getAliveBlockAt(targetX, targetY) ||
+      this._getClosedBarrierAt(targetX, targetY)
+    ) {
       this.player.bump(dir.dx, dir.dy);
       return;
     }
 
+    const prevX = this.player.gridX;
+    const prevY = this.player.gridY;
     this.player.moveTo(targetX, targetY);
     this.moves += 1;
+
+    // Handle switch leave/enter events
+    let switchChanged = false;
+    for (const sw of this.switches) {
+      if (sw.x === prevX && sw.y === prevY && sw.onPlayerLeave()) {
+        switchChanged = true;
+        this.rhythm?.playSwitchSfx(sw.active);
+      }
+      if (sw.x === targetX && sw.y === targetY && sw.onPlayerEnter()) {
+        switchChanged = true;
+        this.rhythm?.playSwitchSfx(sw.active);
+      }
+    }
+    if (switchChanged) {
+      this._syncBarrierStates();
+    }
+
     this.ui.updateHud(this.getSnapshot());
   }
 
@@ -338,6 +384,9 @@ export class GameEngine {
     for (const block of this.pulseBlocks) {
       block.update(dt);
     }
+    for (const sw of this.switches) {
+      sw.update(dt);
+    }
     this.particles.update(dt);
 
     const finishedMove = this.player.update(dt);
@@ -408,6 +457,8 @@ export class GameEngine {
       state: this.state.current,
       beatState,
       pulseBlocks: this.pulseBlocks,
+      switches: this.switches,
+      barriers: this.barriers,
       particles: this.particles,
       judgement: this.lastJudgement,
       judgementAlpha: Math.min(1, this.judgementTimer / 0.25),

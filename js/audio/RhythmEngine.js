@@ -451,6 +451,31 @@ export class RhythmEngine {
     osc.stop(now + 0.15);
   }
 
+  /**
+   * Plays a crisp electronic relay click/chime when a floor switch activates/deactivates.
+   * @param {boolean} active
+   */
+  playSwitchSfx(active = true) {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    const now = ctx.currentTime;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(active ? 520 : 380, now);
+    osc.frequency.exponentialRampToValueAtTime(active ? 780 : 260, now + 0.08);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.32, now + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.13);
+  }
+
   destroy() {
     this.stop();
     if (this.ctx) {
