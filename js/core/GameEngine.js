@@ -198,6 +198,24 @@ export class GameEngine {
         }
       }
     }
+
+    // Spawn beat-synchronized moving pulse blocks
+    const movingDefs = this.currentLevel.movingBlocks || [];
+    for (const def of movingDefs) {
+      if (!def.path || def.path.length === 0) continue;
+      const startPt = def.path[0];
+      this.pulseBlocks.push(
+        new PulseBlock({
+          x: startPt.x,
+          y: startPt.y,
+          assignedBeat: def.assignedBeat ?? counter % 4,
+          color: def.color || null,
+          path: def.path,
+          moveMode: def.moveMode || "horizontal",
+        })
+      );
+      counter += 1;
+    }
   }
 
   _getAliveBlockAt(x, y) {
@@ -400,6 +418,15 @@ export class GameEngine {
       this.judgementTimer = Math.max(0, this.judgementTimer - dt);
       if (this.judgementTimer === 0) {
         this.lastJudgement = null;
+      }
+    }
+
+    const beatState = this.rhythm ? this.rhythm.getBeatState() : null;
+    if (this.state.is(GAME_STATES.PLAYING) && beatState?.isActive) {
+      for (const block of this.pulseBlocks) {
+        if (block.isMovingBlock) {
+          block.advanceOnBeat(beatState.beatIndex, this.grid);
+        }
       }
     }
 

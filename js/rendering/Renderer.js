@@ -278,6 +278,29 @@ export class Renderer {
   }
 
   _drawPulseBlocks(ctx, pulseBlocks, originX, originY, tileSize, beatState, player) {
+    // 1. Faint path tracks for moving pulse blocks
+    for (const block of pulseBlocks) {
+      if (!block.alive || !block.isMovingBlock) continue;
+      ctx.save();
+      ctx.strokeStyle = `${block.color}40`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      block.path.forEach((pt, idx) => {
+        const px = originX + (pt.x + 0.5) * tileSize;
+        const py = originY + (pt.y + 0.5) * tileSize;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      if (block.moveMode === "path") {
+        ctx.closePath();
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // 2. Blocks
     for (const block of pulseBlocks) {
       if (!block.alive) continue;
 
@@ -289,8 +312,10 @@ export class Renderer {
       const shakeX =
         block.shakeTimer > 0 ? Math.sin(block.shakeTimer * 85) * 4 : 0;
 
-      const cx = originX + (block.x + 0.5) * tileSize + shakeX;
-      const cy = originY + (block.y + 0.5) * tileSize;
+      const drawX = block.isMovingBlock ? block.visualX : block.x;
+      const drawY = block.isMovingBlock ? block.visualY : block.y;
+      const cx = originX + (drawX + 0.5) * tileSize + shakeX;
+      const cy = originY + (drawY + 0.5) * tileSize;
       const scale = 1 + blockPulse * 0.14;
       const size = tileSize * 0.68 * scale;
       const half = size / 2;
@@ -354,6 +379,25 @@ export class Renderer {
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(String(block.assignedBeat + 1), 0, 1);
+      }
+
+      // Direction indicator chevron for moving blocks
+      if (block.isMovingBlock && !block.locked) {
+        const nextDir = block.getNextDirection();
+        if (nextDir && (nextDir.dx !== 0 || nextDir.dy !== 0)) {
+          const angle = Math.atan2(nextDir.dy, nextDir.dx);
+          ctx.save();
+          ctx.rotate(angle);
+          ctx.translate(half + 6, 0);
+          ctx.fillStyle = isActive ? "#ffffff" : block.color;
+          ctx.beginPath();
+          ctx.moveTo(5, 0);
+          ctx.lineTo(-3, -4);
+          ctx.lineTo(-3, 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
       }
 
       ctx.restore();
