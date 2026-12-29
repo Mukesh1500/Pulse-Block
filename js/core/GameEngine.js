@@ -185,8 +185,11 @@ export class GameEngine {
       typeof this.currentLevel.maxHealth === "number" ? this.currentLevel.maxHealth : null;
     this.health = this.maxHealth;
     this.immunityTimer = 0;
+    this._activeBpm = this.currentLevel.bpm;
+    this._appliedTempoMeasures = new Set();
+    this._tempoWarning = "";
     if (this.rhythm) {
-      this.rhythm.setBpm(this.currentLevel.bpm);
+      this.rhythm.setBpm(this._activeBpm);
     }
     this.ui.updateHud(this.getSnapshot());
   }
@@ -449,6 +452,27 @@ export class GameEngine {
 
     const beatState = this.rhythm ? this.rhythm.getBeatState() : null;
     if (this.state.is(GAME_STATES.PLAYING) && beatState?.isActive) {
+      // Dynamic tempo changes scheduled on musical measure boundaries (4 beats/measure)
+      const tempoChanges = this.currentLevel.tempoChanges || [];
+      if (tempoChanges.length > 0) {
+        const currentMeasure = Math.floor(beatState.beatIndex / 4);
+        let warning = "";
+        for (const tc of tempoChanges) {
+          if (currentMeasure >= tc.atMeasure && !this._appliedTempoMeasures.has(tc.atMeasure)) {
+            this._appliedTempoMeasures.add(tc.atMeasure);
+            this._activeBpm = tc.bpm;
+            this.rhythm.setBpm(tc.bpm);
+            this.ui.updateHud(this.getSnapshot());
+          } else if (currentMeasure === tc.atMeasure - 1) {
+            warning = `⚠ TEMPO SHIFT → ${tc.bpm} BPM NEXT MEASURE!`;
+          }
+        }
+        if (warning !== this._tempoWarning) {
+          this._tempoWarning = warning;
+          this.ui.updateHud(this.getSnapshot());
+        }
+      }
+
       for (const block of this.pulseBlocks) {
         if (block.isMovingBlock) {
           block.advanceOnBeat(beatState.beatIndex, this.grid);
@@ -529,6 +553,7 @@ export class GameEngine {
   }
 
   _getTutorialHint() {
+    if (this._tempoWarning) return this._tempoWarning;
     if (this._earlyGoalNotice) return this._earlyGoalNotice;
     if (this.currentLevel.briefing) {
       const remaining = this.getRemainingBlocksCount();
@@ -582,7 +607,7 @@ export class GameEngine {
       levelNumber: this.currentLevel.id,
       totalLevels: LEVELS.length,
       levelName: this.currentLevel.name,
-      bpm: this.currentLevel.bpm,
+      bpm: this._activeBpm ?? this.currentLevel.bpm,
       moves: this.moves,
       moveLimit: this.currentLevel.moveLimit,
       score: this.score,
