@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>G0352: Pulse Blocks</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top HUD (visible during gameplay) -->
+    <header id="hud" class="hud hidden" aria-label="Game status">
+      <div class="hud-group">
+        <span class="hud-label">LEVEL</span>
+        <span id="hud-level" class="hud-value">01 / 05</span>
+      </div>
+      <div class="hud-group hud-center">
+        <span id="hud-level-name" class="hud-title">IGNITION</span>
+        <span id="hud-bpm" class="hud-sub">100 BPM</span>
+      </div>
+      <div class="hud-group hud-right">
+        <span class="hud-label">MOVES</span>
+        <span id="hud-moves" class="hud-value">0</span>
+        <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (P / Esc)">
+          ❚❚
+        </button>
+      </div>
+    </header>
+
+    <!-- Main single-screen responsive canvas stage -->
+    <main class="stage" id="stage">
+      <canvas id="game-canvas" aria-label="G0352: Pulse Blocks game board"></canvas>
+
+      <!-- MENU Overlay -->
+      <section id="overlay-menu" class="overlay" aria-label="Main menu">
+        <div class="panel">
+          <div class="badge">G0352 // PHASE 01</div>
+          <h1 class="title">PULSE<br /><span>BLOCKS</span></h1>
+          <p class="subtitle">Dark-grid rhythm puzzle foundation</p>
+          <div class="level-select" id="level-select" aria-label="Select starting level"></div>
+          <div class="actions">
+            <button id="btn-play" class="btn btn-primary" type="button">PLAY</button>
+          </div>
+          <p class="hint">Arrows / WASD to move &middot; P / Esc to pause &middot; Swipe on touch</p>
+        </div>
+      </section>
+
+      <!-- PAUSED Overlay -->
+      <section id="overlay-paused" class="overlay hidden" aria-label="Paused">
+        <div class="panel">
+          <div class="badge">SYSTEM PAUSED</div>
+          <h2 class="heading">PAUSED</h2>
+          <div class="actions vertical">
+            <button id="btn-resume" class="btn btn-primary" type="button">RESUME</button>
+            <button id="btn-restart-pause" class="btn btn-secondary" type="button">RESTART LEVEL</button>
+            <button id="btn-menu-pause" class="btn btn-ghost" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- LEVEL COMPLETE Overlay -->
+      <section id="overlay-complete" class="overlay hidden" aria-label="Level complete">
+        <div class="panel">
+          <div class="badge badge-success">NODE SYNCED</div>
+          <h2 class="heading">LEVEL COMPLETE</h2>
+          <div class="stats">
+            <div class="stat">
+              <span class="stat-label">LEVEL</span>
+              <span id="complete-level" class="stat-value">01</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">MOVES</span>
+              <span id="complete-moves" class="stat-value">0</span>
+            </div>
+          </div>
+          <div class="actions vertical">
+            <button id="btn-next-level" class="btn btn-primary" type="button">NEXT LEVEL</button>
+            <button id="btn-restart-complete" class="btn btn-secondary" type="button">REPLAY</button>
+            <button id="btn-menu-complete" class="btn btn-ghost" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- GAME OVER Overlay -->
+      <section id="overlay-gameover" class="overlay hidden" aria-label="Game over">
+        <div class="panel">
+          <div class="badge badge-danger">SIGNAL LOST</div>
+          <h2 class="heading">GAME OVER</h2>
+          <p class="subtitle" id="gameover-reason">Out of moves for this sector.</p>
+          <div class="actions vertical">
+            <button id="btn-retry" class="btn btn-primary" type="button">RETRY LEVEL</button>
+            <button id="btn-menu-gameover" class="btn btn-ghost" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Touch D-Pad (shown on coarse pointers / small screens while playing) -->
+    <nav id="touch-controls" class="touch-controls hidden" aria-label="Touch directional controls">
+      <div class="dpad">
+        <button class="dpad-btn dpad-up" data-dir="up" type="button" aria-label="Move up">▲</button>
+        <button class="dpad-btn dpad-left" data-dir="left" type="button" aria-label="Move left">◀</button>
+        <div class="dpad-center" aria-hidden="true"></div>
+        <button class="dpad-btn dpad-right" data-dir="right" type="button" aria-label="Move right">▶</button>
+        <button class="dpad-btn dpad-down" data-dir="down" type="button" aria-label="Move down">▼</button>
+      </div>
+    </nav>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
