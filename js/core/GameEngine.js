@@ -179,15 +179,19 @@ export class GameEngine {
 
   _spawnPulseBlocks() {
     this.pulseBlocks = [];
+    const lockedDefs = this.currentLevel.lockedBlocks || [];
     let counter = 0;
     for (let y = 0; y < this.grid.rows; y += 1) {
       for (let x = 0; x < this.grid.cols; x += 1) {
         if (this.grid.getTile(x, y) === TILE_TYPES.PULSE_NODE) {
+          const lockInfo = lockedDefs.find((l) => l.x === x && l.y === y);
           this.pulseBlocks.push(
             new PulseBlock({
               x,
               y,
               assignedBeat: counter % 4,
+              locked: Boolean(lockInfo),
+              switchId: lockInfo ? lockInfo.switchId : null,
             })
           );
           counter += 1;
@@ -216,6 +220,13 @@ export class GameEngine {
         s.targetIds.includes(barrier.id)
       );
       barrier.open = linkedSwitches.some((s) => s.active);
+    }
+
+    // Unlock pulse blocks whose linked switch is currently active
+    for (const block of this.pulseBlocks) {
+      if (!block.switchId) continue;
+      const linkedSwitch = this.switches.find((s) => s.id === block.switchId);
+      block.locked = !(linkedSwitch && linkedSwitch.active);
     }
   }
 
@@ -341,6 +352,17 @@ export class GameEngine {
     const activeBeat = beatState?.isActive ? beatState.beatInBar : 0;
     const target =
       nearby.find((b) => b.isActiveOnBeat(activeBeat)) || nearby[0];
+
+    // Locked blocks cannot be destroyed until their associated switch is activated
+    if (target.locked) {
+      target.triggerShake();
+      this.rhythm?.playMissSfx();
+      this.lastJudgement = { rating: "LOCKED", offsetMs: 0, absOffsetMs: 0 };
+      this.judgementTimer = 0.7;
+      this.attemptCount += 1;
+      this.ui.updateHud(this.getSnapshot());
+      return;
+    }
 
     const judgement = this.rhythm
       ? this.rhythm.evaluateTiming()

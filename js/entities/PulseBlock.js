@@ -16,28 +16,34 @@ export class PulseBlock {
    * @param {number} [options.assignedBeat=0] Beat index in 4-beat bar (0..3)
    * @param {string} [options.color] Optional custom neon color
    */
-  constructor({ x, y, assignedBeat = 0, color = null }) {
+  constructor({ x, y, assignedBeat = 0, color = null, locked = false, switchId = null }) {
     this.x = x;
     this.y = y;
     this.assignedBeat = ((assignedBeat % 4) + 4) % 4;
     this.color = color || BEAT_COLORS[this.assignedBeat];
     this.alive = true;
+    this.locked = Boolean(locked);
+    this.switchId = switchId;
     this.shakeTimer = 0;
   }
 
   /**
-   * Returns true when this block's assigned beat matches the current bar beat.
+   * Returns true when this block is unlocked and its assigned beat matches the bar beat.
    * @param {number} beatInBar 0..3
    */
   isActiveOnBeat(beatInBar) {
-    return this.alive && this.assignedBeat === ((beatInBar % 4) + 4) % 4;
+    return (
+      this.alive &&
+      !this.locked &&
+      this.assignedBeat === ((beatInBar % 4) + 4) % 4
+    );
   }
 
   /**
    * Computes a normalized visual pulse (0..1) synchronized to the music.
    */
   getVisualPulse(beatState) {
-    if (!this.alive || !beatState?.isActive) return 0;
+    if (!this.alive || this.locked || !beatState?.isActive) return 0;
     if (this.isActiveOnBeat(beatState.beatInBar)) {
       return beatState.pulse;
     }

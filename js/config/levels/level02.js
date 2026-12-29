@@ -50,8 +50,21 @@ export default Object.freeze({
       color: "#ffb703",
     },
   ],
+  // Pulse blocks locked until their linked switch is active
+  lockedBlocks: [
+    {
+      x: 6,
+      y: 1,
+      switchId: "sw-toggle-1",
+    },
+    {
+      x: 3,
+      y: 4,
+      switchId: "sw-toggle-1",
+    },
+  ],
   metadata: {
-    phase: "05",
-    description: "Use toggle and pressure switches to open linked barriers and clear the sector.",
+    phase: "06",
+    description: "Activate toggle and pressure switches to unlock pulse blocks and open barriers.",
   },
 });

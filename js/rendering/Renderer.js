@@ -301,7 +301,11 @@ export class Renderer {
 
       if (inRange) {
         // Subtle dashed targeting ring when player is in attack range
-        ctx.strokeStyle = isActive ? "#39ff14" : "rgba(255, 255, 255, 0.32)";
+        ctx.strokeStyle = block.locked
+          ? "rgba(255, 59, 92, 0.75)"
+          : isActive
+            ? "#39ff14"
+            : "rgba(255, 255, 255, 0.32)";
         ctx.lineWidth = isActive ? 2 : 1.2;
         ctx.setLineDash([4, 4]);
         this._roundRect(ctx, -half - 4, -half - 4, size + 8, size + 8, r + 3);
@@ -309,23 +313,48 @@ export class Renderer {
         ctx.setLineDash([]);
       }
 
-      ctx.shadowColor = block.color;
-      ctx.shadowBlur = isActive ? 18 + blockPulse * 14 : 6;
-      this._roundRect(ctx, -half, -half, size, size, r);
-      ctx.fillStyle = isActive ? block.color : `${block.color}44`;
-      ctx.fill();
+      if (block.locked) {
+        // LOCKED block: dimmed steel fill, dashed outer border, crisp padlock glyph
+        ctx.shadowBlur = 0;
+        this._roundRect(ctx, -half, -half, size, size, r);
+        ctx.fillStyle = "rgba(26, 32, 48, 0.9)";
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.75)";
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
 
-      ctx.lineWidth = isActive ? 2.5 : 1.6;
-      ctx.strokeStyle = isActive ? "#ffffff" : block.color;
-      ctx.stroke();
+        // Padlock body & shackle
+        const pw = size * 0.34;
+        const ph = size * 0.28;
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, -ph * 0.25, pw * 0.34, Math.PI, 0, false);
+        ctx.stroke();
+        ctx.fillStyle = "#94a3b8";
+        this._roundRect(ctx, -pw / 2, -ph * 0.2, pw, ph, 2);
+        ctx.fill();
+      } else {
+        ctx.shadowColor = block.color;
+        ctx.shadowBlur = isActive ? 18 + blockPulse * 14 : 6;
+        this._roundRect(ctx, -half, -half, size, size, r);
+        ctx.fillStyle = isActive ? block.color : `${block.color}44`;
+        ctx.fill();
 
-      // Assigned beat number (1..4)
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = isActive ? "#06070d" : "#e8f4ff";
-      ctx.font = `800 ${Math.max(11, Math.floor(tileSize * 0.28))}px "Cascadia Code", "Consolas", monospace`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(String(block.assignedBeat + 1), 0, 1);
+        ctx.lineWidth = isActive ? 2.5 : 1.6;
+        ctx.strokeStyle = isActive ? "#ffffff" : block.color;
+        ctx.stroke();
+
+        // Assigned beat number (1..4)
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = isActive ? "#06070d" : "#e8f4ff";
+        ctx.font = `800 ${Math.max(11, Math.floor(tileSize * 0.28))}px "Cascadia Code", "Consolas", monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(block.assignedBeat + 1), 0, 1);
+      }
 
       ctx.restore();
     }
@@ -419,10 +448,12 @@ export class Renderer {
       PERFECT: theme.judgementPerfect,
       GOOD: theme.judgementGood,
       MISS: theme.judgementMiss,
+      LOCKED: "#ffb703",
     };
     const color = colorMap[judgement.rating] || theme.playerCore;
     const sign = judgement.offsetMs >= 0 ? "+" : "";
-    const msText = `${sign}${Math.round(judgement.offsetMs)}ms`;
+    const msText =
+      judgement.rating === "LOCKED" ? "ACTIVATE SWITCH" : `${sign}${Math.round(judgement.offsetMs)}ms`;
 
     ctx.save();
     ctx.globalAlpha = alpha;
