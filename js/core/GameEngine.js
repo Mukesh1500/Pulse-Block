@@ -34,6 +34,8 @@ export class GameEngine {
 
     this.moves = 0;
     this.score = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
     this.attemptCount = 0;
     this.accuracyPoints = 0;
     this.unlockedLevels = this._loadUnlockedLevels();
@@ -165,6 +167,8 @@ export class GameEngine {
     this.player.reset(this.grid.startPosition.x, this.grid.startPosition.y);
     this.moves = 0;
     this.score = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
     this.attemptCount = 0;
     this.accuracyPoints = 0;
     this.gameOverReason = "";
@@ -407,15 +411,20 @@ export class GameEngine {
 
     if (onValidTiming && blockIsActive) {
       target.destroy();
+      this.combo += 1;
+      if (this.combo > this.maxCombo) this.maxCombo = this.combo;
+      const multiplier = this.getScoreMultiplier();
+      const basePoints = judgement.rating === "PERFECT" ? 300 : 150;
       this.particles.emitBurst(target.x, target.y, target.color, 20);
       this.rhythm?.playBreakSfx(judgement.rating);
-      this.score += judgement.rating === "PERFECT" ? 300 : 150;
+      this.score += basePoints * multiplier;
       this.accuracyPoints += judgement.rating === "PERFECT" ? 1.0 : 0.65;
       this.lastJudgement = judgement;
       this.judgementTimer = 0.7;
       this._earlyGoalNotice = "";
     } else {
       target.triggerShake();
+      this.combo = 0;
       this.rhythm?.playMissSfx();
       this.lastJudgement = { ...judgement, rating: "MISS" };
       this.judgementTimer = 0.65;
@@ -503,6 +512,13 @@ export class GameEngine {
     }
   }
 
+  getScoreMultiplier() {
+    if (this.combo >= 10) return 4;
+    if (this.combo >= 6) return 3;
+    if (this.combo >= 3) return 2;
+    return 1;
+  }
+
   getRemainingBlocksCount() {
     return this.pulseBlocks.filter((b) => b.alive).length;
   }
@@ -570,6 +586,9 @@ export class GameEngine {
       moves: this.moves,
       moveLimit: this.currentLevel.moveLimit,
       score: this.score,
+      combo: this.combo,
+      maxCombo: this.maxCombo,
+      multiplier: this.getScoreMultiplier(),
       accuracy: this.getAccuracyPercent(),
       remainingBlocks: this.getRemainingBlocksCount(),
       totalBlocks: this.pulseBlocks.length,

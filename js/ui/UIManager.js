@@ -12,6 +12,7 @@ export class UIManager {
     this.hudMoves = document.getElementById("hud-moves");
     this.hudBlocks = document.getElementById("hud-blocks");
     this.hudScore = document.getElementById("hud-score");
+    this.hudCombo = document.getElementById("hud-combo");
     this.hudAccuracy = document.getElementById("hud-accuracy");
     this.tutorialBanner = document.getElementById("tutorial-banner");
 
@@ -28,6 +29,7 @@ export class UIManager {
     this.completeMoves = document.getElementById("complete-moves");
     this.completeScore = document.getElementById("complete-score");
     this.completeAccuracy = document.getElementById("complete-accuracy");
+    this.completeMaxCombo = document.getElementById("complete-max-combo");
     this.completeChargesWrap = document.getElementById("complete-charges-wrap");
     this.completeCharges = document.getElementById("complete-charges");
     this.gameOverReason = document.getElementById("gameover-reason");
@@ -98,6 +100,7 @@ export class UIManager {
       if (this.completeMoves) this.completeMoves.textContent = String(snapshot.moves);
       if (this.completeScore) this.completeScore.textContent = String(snapshot.score);
       if (this.completeAccuracy) this.completeAccuracy.textContent = `${snapshot.accuracy}%`;
+      if (this.completeMaxCombo) this.completeMaxCombo.textContent = String(snapshot.maxCombo ?? 0);
       if (this.completeChargesWrap && this.completeCharges) {
         const hasCharges = typeof snapshot.attackCharges === "number";
         this.completeChargesWrap.classList.toggle("hidden", !hasCharges);
@@ -129,6 +132,12 @@ export class UIManager {
     this.hudBpm.textContent = `${snapshot.bpm} BPM`;
     if (this.hudBlocks) this.hudBlocks.textContent = String(snapshot.remainingBlocks);
     if (this.hudScore) this.hudScore.textContent = String(snapshot.score);
+    if (this.hudCombo) {
+      this.hudCombo.textContent =
+        snapshot.multiplier > 1
+          ? `${snapshot.combo} (${snapshot.multiplier}x)`
+          : String(snapshot.combo ?? 0);
+    }
     if (this.hudAccuracy) this.hudAccuracy.textContent = `${snapshot.accuracy}%`;
     if (this.hudMoves) {
       this.hudMoves.textContent =

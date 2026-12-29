@@ -1,7 +1,7 @@
 /**
  * Level 03: Rhythm Rush
- * Introduces beat-synchronized moving pulse blocks (horizontal, vertical, predefined path)
- * at 120 BPM.
+ * 16 target blocks (12 static + 4 moving) with multiple rhythm patterns,
+ * laser/floor hazards, 3 HP, and combo multiplier at 120 BPM.
  */
 export default Object.freeze({
   id: 3,
@@ -11,28 +11,28 @@ export default Object.freeze({
   maxHealth: 3,
   requireAllBlocks: true,
   themeAccent: "#9d4edd",
-  briefing: "Avoid red lasers & floor hazards! Amber marks the warning beat before activation.",
-  // Legend: 0=empty, 1=floor, 2=wall, 3=start, 4=goal, 5=static pulse block
+  briefing: "16 blocks! Chain hits for up to 4x combo multiplier. Watch amber hazard warnings.",
+  // Legend: 0=empty, 1=floor, 2=wall, 3=start, 4=goal, 5=static pulse block (12 static + 4 moving = 16)
   grid: [
-    [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
-    [2, 3, 1, 1, 1, 1, 1, 1, 5, 2],
-    [2, 1, 1, 1, 1, 1, 1, 1, 1, 2],
-    [2, 1, 2, 1, 1, 1, 1, 2, 1, 2],
-    [2, 1, 1, 1, 1, 1, 1, 1, 1, 2],
-    [2, 5, 1, 1, 1, 1, 1, 1, 4, 2],
-    [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    [2, 3, 1, 5, 1, 5, 1, 5, 1, 5, 2],
+    [2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2],
+    [2, 5, 2, 5, 1, 1, 1, 5, 1, 5, 2],
+    [2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2],
+    [2, 5, 1, 5, 1, 5, 1, 5, 1, 4, 2],
+    [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
   ],
   movingBlocks: [
     {
-      // Horizontal patrol along row 1 — pulses every beat
+      // Horizontal patrol along row 2 — pulses every beat
       moveMode: "horizontal",
       pattern: "every_beat",
       assignedBeat: 0,
       path: [
-        { x: 3, y: 1 },
-        { x: 4, y: 1 },
-        { x: 5, y: 1 },
-        { x: 6, y: 1 },
+        { x: 2, y: 2 },
+        { x: 3, y: 2 },
+        { x: 4, y: 2 },
+        { x: 5, y: 2 },
       ],
     },
     {
@@ -47,29 +47,27 @@ export default Object.freeze({
       ],
     },
     {
-      // Predefined rectangular loop path in center arena — pulses on offbeats
+      // Predefined loop path in center arena — pulses on offbeats
       moveMode: "path",
       pattern: "offbeat",
       assignedBeat: 2,
       path: [
-        { x: 3, y: 3 },
         { x: 4, y: 3 },
         { x: 5, y: 3 },
+        { x: 6, y: 3 },
+        { x: 6, y: 4 },
         { x: 5, y: 4 },
         { x: 4, y: 4 },
-        { x: 3, y: 4 },
       ],
     },
     {
-      // Horizontal patrol along row 5 — pulses every second beat (1 & 3)
+      // Horizontal patrol along row 4 — pulses every second beat (1 & 3)
       moveMode: "horizontal",
       pattern: "every_second",
       assignedBeat: 2,
       path: [
-        { x: 3, y: 5 },
-        { x: 4, y: 5 },
-        { x: 5, y: 5 },
-        { x: 6, y: 5 },
+        { x: 2, y: 4 },
+        { x: 3, y: 4 },
       ],
     },
   ],
@@ -97,17 +95,17 @@ export default Object.freeze({
       id: "tile-mid-a",
       type: "tile",
       activeBeats: [0, 2],
-      cells: [{ x: 1, y: 3 }],
+      cells: [{ x: 1, y: 4 }],
     },
     {
       id: "tile-mid-b",
       type: "tile",
       activeBeats: [2],
-      cells: [{ x: 6, y: 3 }],
+      cells: [{ x: 9, y: 2 }],
     },
   ],
   metadata: {
-    phase: "11",
-    description: "Beat-synchronized moving blocks, multiple rhythm patterns, and laser/floor hazards at 120 BPM.",
+    phase: "12",
+    description: "16 target blocks with moving patterns, hazards, 3 HP, and combo multipliers at 120 BPM.",
   },
 });
