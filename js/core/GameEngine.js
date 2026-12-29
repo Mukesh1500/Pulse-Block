@@ -212,6 +212,7 @@ export class GameEngine {
           color: def.color || null,
           path: def.path,
           moveMode: def.moveMode || "horizontal",
+          pattern: def.pattern || "single",
         })
       );
       counter += 1;
@@ -382,13 +383,15 @@ export class GameEngine {
       return;
     }
 
+    const activePhase = beatState?.isActive ? beatState.beatPhase : 0;
+    // Evaluate timing against this specific block's assigned rhythm pattern
     const judgement = this.rhythm
-      ? this.rhythm.evaluateTiming()
+      ? this.rhythm.evaluateTimingForPattern(target.pattern)
       : { rating: "GOOD", offsetMs: 0, absOffsetMs: 0 };
 
     const onValidTiming =
       judgement.rating === "PERFECT" || judgement.rating === "GOOD";
-    const blockIsActive = target.isActiveOnBeat(activeBeat);
+    const blockIsActive = target.isActiveOnBeat(activeBeat, activePhase);
 
     this.attemptCount += 1;
 

@@ -231,6 +231,29 @@ export class RhythmEngine {
     );
   }
 
+  /**
+   * Evaluates timing against a specific block's rhythm pattern & subdivision.
+   * @param {"single" | "every_beat" | "every_second" | "offbeat"} pattern
+   */
+  evaluateTimingForPattern(pattern = "single") {
+    const state = this.getBeatState();
+    if (!state.isActive) {
+      return { rating: "GOOD", offsetMs: 0, absOffsetMs: 0 };
+    }
+
+    if (pattern === "offbeat") {
+      // Signed offset from the eighth-note midpoint (beatPhase = 0.5)
+      const offsetSeconds = (state.beatPhase - 0.5) * state.secondsPerBeat;
+      return classifyTimingOffset(offsetSeconds * 1000, this.perfectMs, this.goodMs);
+    }
+
+    return classifyTimingOffset(
+      state.offsetToNearestBeatMs,
+      this.perfectMs,
+      this.goodMs
+    );
+  }
+
   _startScheduler() {
     this._stopScheduler();
     this._timerId = window.setInterval(() => this._scheduler(), this.schedulerIntervalMs);

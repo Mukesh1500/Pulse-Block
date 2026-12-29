@@ -1,4 +1,5 @@
 import { GAME_CONFIG, TILE_TYPES } from "../config/gameConfig.js";
+import { RHYTHM_PATTERNS } from "../entities/PulseBlock.js";
 
 /**
  * Renderer — Responsive high-DPI HTML5 Canvas renderer with dark neon theme.
@@ -115,6 +116,11 @@ export class Renderer {
     // 5. Draw synchronized beat progress indicator
     if (beatState?.isActive) {
       this._drawBeatIndicator(ctx, beatState, accent, theme);
+    }
+
+    // 5b. Draw rhythm pattern legend on levels using multiple rhythm patterns
+    if (level?.showPatternLegend) {
+      this._drawPatternLegend(ctx);
     }
 
     // 6. Draw timing judgement feedback (PERFECT / GOOD / MISS)
@@ -305,7 +311,9 @@ export class Renderer {
       if (!block.alive) continue;
 
       const blockPulse = block.getVisualPulse(beatState);
-      const isActive = beatState?.isActive && block.isActiveOnBeat(beatState.beatInBar);
+      const isActive =
+        beatState?.isActive &&
+        block.isActiveOnBeat(beatState.beatInBar, beatState.beatPhase);
       const inRange =
         player && Math.abs(block.x - player.gridX) + Math.abs(block.y - player.gridY) === 1;
 
@@ -372,13 +380,15 @@ export class Renderer {
         ctx.strokeStyle = isActive ? "#ffffff" : block.color;
         ctx.stroke();
 
-        // Assigned beat number (1..4)
+        // Pattern indicator symbol (● every beat, ◆ 1&3, ▲ offbeat) or beat number (1..4)
+        const patternMeta = RHYTHM_PATTERNS[block.pattern];
+        const glyph = patternMeta?.symbol || String(block.assignedBeat + 1);
         ctx.shadowBlur = 0;
         ctx.fillStyle = isActive ? "#06070d" : "#e8f4ff";
         ctx.font = `800 ${Math.max(11, Math.floor(tileSize * 0.28))}px "Cascadia Code", "Consolas", monospace`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(String(block.assignedBeat + 1), 0, 1);
+        ctx.fillText(glyph, 0, 1);
       }
 
       // Direction indicator chevron for moving blocks
@@ -484,6 +494,30 @@ export class Renderer {
       ctx.fill();
     }
 
+    ctx.restore();
+  }
+
+  _drawPatternLegend(ctx) {
+    const items = [
+      { symbol: "●", label: "EVERY BEAT", color: "#00f0ff" },
+      { symbol: "◆", label: "1 & 3", color: "#ffb703" },
+      { symbol: "▲", label: "OFFBEAT", color: "#ff2e97" },
+    ];
+    const spacing = 104;
+    const totalW = spacing * items.length;
+    const startX = (this.width - totalW) / 2 + spacing / 2;
+    const y = this.height - 56;
+
+    ctx.save();
+    ctx.font = '700 10px "Cascadia Code", "Consolas", monospace';
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "center";
+
+    items.forEach((item, idx) => {
+      const cx = startX + idx * spacing;
+      ctx.fillStyle = item.color;
+      ctx.fillText(`${item.symbol} ${item.label}`, cx, y);
+    });
     ctx.restore();
   }
 

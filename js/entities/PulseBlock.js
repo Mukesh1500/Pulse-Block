@@ -8,6 +8,13 @@ const BEAT_COLORS = Object.freeze([
   "#00f0ff", // Beat 4 (index 3)
 ]);
 
+export const RHYTHM_PATTERNS = Object.freeze({
+  single:       Object.freeze({ id: "single",       symbol: null, label: "BEAT",     subdivision: 1 }),
+  every_beat:   Object.freeze({ id: "every_beat",   symbol: "●",  label: "ALL",      subdivision: 1, color: "#00f0ff" }),
+  every_second: Object.freeze({ id: "every_second", symbol: "◆",  label: "1 & 3",    subdivision: 1, color: "#ffb703" }),
+  offbeat:      Object.freeze({ id: "offbeat",      symbol: "▲",  label: "OFFBEAT",  subdivision: 2, color: "#ff2e97" }),
+});
+
 export class PulseBlock {
   /**
    * @param {Object} options
@@ -25,6 +32,7 @@ export class PulseBlock {
     switchId = null,
     path = null,
     moveMode = null,
+    pattern = "single",
   }) {
     this.x = x;
     this.y = y;
@@ -36,7 +44,8 @@ export class PulseBlock {
     this.moveDuration = 0.22; // Smooth slide duration in seconds
 
     this.assignedBeat = ((assignedBeat % 4) + 4) % 4;
-    this.color = color || BEAT_COLORS[this.assignedBeat];
+    this.pattern = RHYTHM_PATTERNS[pattern] ? pattern : "single";
+    this.color = color || RHYTHM_PATTERNS[this.pattern].color || BEAT_COLORS[this.assignedBeat];
     this.alive = true;
     this.locked = Boolean(locked);
     this.switchId = switchId;
@@ -115,15 +124,24 @@ export class PulseBlock {
   }
 
   /**
-   * Returns true when this block is unlocked and its assigned beat matches the bar beat.
+   * Returns true when this block is unlocked and matches the current beat/pattern.
    * @param {number} beatInBar 0..3
+   * @param {number} [beatPhase=0] 0..1 fractional position within current beat
    */
-  isActiveOnBeat(beatInBar) {
-    return (
-      this.alive &&
-      !this.locked &&
-      this.assignedBeat === ((beatInBar % 4) + 4) % 4
-    );
+  isActiveOnBeat(beatInBar, beatPhase = 0) {
+    if (!this.alive || this.locked) return false;
+    const barBeat = ((beatInBar % 4) + 4) % 4;
+    switch (this.pattern) {
+      case "every_beat":
+        return true;
+      case "every_second":
+        return barBeat % 2 === 0;
+      case "offbeat":
+        // Offbeat window is centered around the eighth-note subdivision (beatPhase ≈ 0.5)
+        return Math.abs(beatPhase - 0.5) <= 0.35;
+      default:
+        return this.assignedBeat === barBeat;
+    }
   }
 
   /**
@@ -131,6 +149,18 @@ export class PulseBlock {
    */
   getVisualPulse(beatState) {
     if (!this.alive || this.locked || !beatState?.isActive) return 0;
+
+    if (this.pattern === "every_beat") {
+      return beatState.pulse;
+    }
+    if (this.pattern === "every_second") {
+      return beatState.beatInBar % 2 === 0 ? beatState.pulse : 0;
+    }
+    if (this.pattern === "offbeat") {
+      const dist = Math.abs(beatState.beatPhase - 0.5);
+      return dist < 0.35 ? Math.pow(1 - dist / 0.35, 2.2) : 0;
+    }
+
     if (this.isActiveOnBeat(beatState.beatInBar)) {
       return beatState.pulse;
     }

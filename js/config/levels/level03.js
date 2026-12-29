@@ -23,8 +23,9 @@ export default Object.freeze({
   ],
   movingBlocks: [
     {
-      // Horizontal patrol along row 1
+      // Horizontal patrol along row 1 — pulses every beat
       moveMode: "horizontal",
+      pattern: "every_beat",
       assignedBeat: 0,
       path: [
         { x: 3, y: 1 },
@@ -34,9 +35,10 @@ export default Object.freeze({
       ],
     },
     {
-      // Vertical patrol along col 8
+      // Vertical patrol along col 8 — pulses every second beat (1 & 3)
       moveMode: "vertical",
-      assignedBeat: 1,
+      pattern: "every_second",
+      assignedBeat: 0,
       path: [
         { x: 8, y: 2 },
         { x: 8, y: 3 },
@@ -44,8 +46,9 @@ export default Object.freeze({
       ],
     },
     {
-      // Predefined rectangular loop path in center arena
+      // Predefined rectangular loop path in center arena — pulses on offbeats
       moveMode: "path",
+      pattern: "offbeat",
       assignedBeat: 2,
       path: [
         { x: 3, y: 3 },
@@ -57,9 +60,10 @@ export default Object.freeze({
       ],
     },
     {
-      // Horizontal patrol along row 5
+      // Horizontal patrol along row 5 — pulses every second beat (1 & 3)
       moveMode: "horizontal",
-      assignedBeat: 3,
+      pattern: "every_second",
+      assignedBeat: 2,
       path: [
         { x: 3, y: 5 },
         { x: 4, y: 5 },
@@ -68,6 +72,7 @@ export default Object.freeze({
       ],
     },
   ],
+  showPatternLegend: true,
   metadata: {
     phase: "09",
     description: "Beat-synchronized horizontal, vertical, and looping pulse blocks at 120 BPM.",
