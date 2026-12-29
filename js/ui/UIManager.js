@@ -28,6 +28,8 @@ export class UIManager {
     this.completeMoves = document.getElementById("complete-moves");
     this.completeScore = document.getElementById("complete-score");
     this.completeAccuracy = document.getElementById("complete-accuracy");
+    this.completeChargesWrap = document.getElementById("complete-charges-wrap");
+    this.completeCharges = document.getElementById("complete-charges");
     this.gameOverReason = document.getElementById("gameover-reason");
 
     this._isTouchDevice =
@@ -96,6 +98,13 @@ export class UIManager {
       if (this.completeMoves) this.completeMoves.textContent = String(snapshot.moves);
       if (this.completeScore) this.completeScore.textContent = String(snapshot.score);
       if (this.completeAccuracy) this.completeAccuracy.textContent = `${snapshot.accuracy}%`;
+      if (this.completeChargesWrap && this.completeCharges) {
+        const hasCharges = typeof snapshot.attackCharges === "number";
+        this.completeChargesWrap.classList.toggle("hidden", !hasCharges);
+        if (hasCharges) {
+          this.completeCharges.textContent = String(Math.max(0, snapshot.attackCharges));
+        }
+      }
     }
 
     if (this.tutorialBanner) {

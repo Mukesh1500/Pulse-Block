@@ -451,6 +451,13 @@ export class GameEngine {
 
   _getTutorialHint() {
     if (this._earlyGoalNotice) return this._earlyGoalNotice;
+    if (this.currentLevel.briefing) {
+      const remaining = this.getRemainingBlocksCount();
+      if (remaining === 0) {
+        return "All 12 blocks cleared! Step onto the green exit node.";
+      }
+      return this.currentLevel.briefing;
+    }
     if (!this.currentLevel.tutorialMode) return "";
 
     const remaining = this.getRemainingBlocksCount();
