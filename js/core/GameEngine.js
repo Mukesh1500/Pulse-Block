@@ -185,6 +185,7 @@ export class GameEngine {
       typeof this.currentLevel.maxHealth === "number" ? this.currentLevel.maxHealth : null;
     this.health = this.maxHealth;
     this.immunityTimer = 0;
+    this._switchSeqStep = 0;
     this._activeBpm = this.currentLevel.bpm;
     this._appliedTempoMeasures = new Set();
     this._tempoWarning = "";
@@ -357,16 +358,51 @@ export class GameEngine {
     this.player.moveTo(targetX, targetY);
     this.moves += 1;
 
-    // Handle switch leave/enter events
+    // Handle switch leave/enter events (including sequence & beat-sensitive checks)
+    const beatState = this.rhythm ? this.rhythm.getBeatState() : null;
     let switchChanged = false;
     for (const sw of this.switches) {
       if (sw.x === prevX && sw.y === prevY && sw.onPlayerLeave()) {
         switchChanged = true;
         this.rhythm?.playSwitchSfx(sw.active);
       }
-      if (sw.x === targetX && sw.y === targetY && sw.onPlayerEnter()) {
-        switchChanged = true;
-        this.rhythm?.playSwitchSfx(sw.active);
+      if (sw.x === targetX && sw.y === targetY) {
+        if (sw.beatSensitive && this.rhythm) {
+          const t = this.rhythm.evaluateTiming();
+          if (t.rating === "MISS") {
+            this.rhythm.playMissSfx();
+            this.lastJudgement = { rating: "MISS", offsetMs: t.offsetMs, absOffsetMs: t.absOffsetMs };
+            this.judgementTimer = 0.6;
+            continue;
+          }
+        }
+
+        if (typeof sw.order === "number" && !sw.active) {
+          if (sw.order !== this._switchSeqStep + 1) {
+            // Incorrect sequence — reset ordered switches so player can retry
+            for (const s of this.switches) {
+              if (typeof s.order === "number") s.active = false;
+            }
+            this._switchSeqStep = 0;
+            this.rhythm?.playMissSfx();
+            this.lastJudgement = { rating: "SEQUENCE", offsetMs: 0, absOffsetMs: 0 };
+            this.judgementTimer = 0.8;
+            switchChanged = true;
+            continue;
+          }
+          this._switchSeqStep = sw.order;
+        }
+
+        if (sw.onPlayerEnter()) {
+          switchChanged = true;
+          this.rhythm?.playSwitchSfx(sw.active);
+          if (sw.active && typeof sw.openDurationBeats === "number" && beatState?.isActive) {
+            for (const tid of sw.targetIds) {
+              const bar = this.barriers.find((b) => b.id === tid);
+              if (bar) bar.openUntilBeat = beatState.beatIndex + sw.openDurationBeats;
+            }
+          }
+        }
       }
     }
     if (switchChanged) {
@@ -504,6 +540,20 @@ export class GameEngine {
       for (const block of this.pulseBlocks) {
         if (block.isMovingBlock) {
           block.advanceOnBeat(beatState.beatIndex, this.grid);
+        }
+      }
+
+      // Close timed barriers whose open-beat window has expired
+      for (const bar of this.barriers) {
+        if (bar.open && bar.openUntilBeat !== null && beatState.beatIndex >= bar.openUntilBeat) {
+          bar.open = false;
+          bar.openUntilBeat = null;
+          for (const sw of this.switches) {
+            if (sw.targetIds.includes(bar.id) && sw.openDurationBeats) {
+              sw.active = false;
+            }
+          }
+          this.rhythm?.playSwitchSfx(false);
         }
       }
 

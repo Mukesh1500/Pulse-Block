@@ -246,13 +246,19 @@ export class Renderer {
         ctx.stroke();
       }
 
-      // Label ("T" or "P")
+      // Label ("1"/"2" for ordered sequence, "T" for toggle, "P" for pressure)
       ctx.shadowBlur = 0;
       ctx.fillStyle = sw.active ? "#06070d" : "#e8f4ff";
       ctx.font = `700 ${Math.max(9, Math.floor(tileSize * 0.2))}px "Cascadia Code", monospace`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(sw.type === "toggle" ? "T" : "P", 0, 1);
+      const swLabel =
+        typeof sw.order === "number"
+          ? String(sw.order)
+          : sw.type === "toggle"
+            ? "T"
+            : "P";
+      ctx.fillText(swLabel, 0, 1);
 
       ctx.restore();
     }
@@ -643,6 +649,7 @@ export class Renderer {
       MISS: theme.judgementMiss,
       LOCKED: "#ffb703",
       DECOY: "#ff2e97",
+      SEQUENCE: "#ff3b5c",
     };
     const color = colorMap[judgement.rating] || theme.playerCore;
     const sign = judgement.offsetMs >= 0 ? "+" : "";
@@ -651,7 +658,9 @@ export class Renderer {
         ? "ACTIVATE SWITCH"
         : judgement.rating === "DECOY"
           ? "-100 PTS · AVOID ×"
-          : `${sign}${Math.round(judgement.offsetMs)}ms`;
+          : judgement.rating === "SEQUENCE"
+            ? "WRONG ORDER — RETRY 1→2"
+            : `${sign}${Math.round(judgement.offsetMs)}ms`;
 
     ctx.save();
     ctx.globalAlpha = alpha;

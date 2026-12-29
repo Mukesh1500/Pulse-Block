@@ -40,6 +40,43 @@ export default Object.freeze({
       ],
     },
   ],
+  switches: [
+    {
+      id: "sw-seq-1",
+      x: 1,
+      y: 3,
+      type: "toggle",
+      order: 1,
+      beatSensitive: true,
+      color: "#00f0ff",
+      targetIds: ["bar-seq-1"],
+    },
+    {
+      id: "sw-seq-2",
+      x: 5,
+      y: 3,
+      type: "toggle",
+      order: 2,
+      openDurationBeats: 8,
+      color: "#ffb703",
+      targetIds: ["bar-timed-1"],
+    },
+  ],
+  barriers: [
+    {
+      id: "bar-seq-1",
+      x: 5,
+      y: 4,
+      color: "#00f0ff",
+    },
+    {
+      id: "bar-timed-1",
+      x: 6,
+      y: 4,
+      color: "#ffb703",
+      openDurationBeats: 8,
+    },
+  ],
   grid: [
     [2, 2, 2, 2, 2, 2, 2, 2, 2],
     [2, 3, 1, 1, 2, 1, 1, 5, 2],

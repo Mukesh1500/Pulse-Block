@@ -11,13 +11,26 @@ export class Switch {
    * @param {string} [options.color="#00f0ff"]
    * @param {string[]} [options.targetIds=[]] Barrier IDs controlled by this switch
    */
-  constructor({ id, x, y, type = "toggle", color = "#00f0ff", targetIds = [] }) {
+  constructor({
+    id,
+    x,
+    y,
+    type = "toggle",
+    color = "#00f0ff",
+    targetIds = [],
+    order = null,
+    beatSensitive = false,
+    openDurationBeats = null,
+  }) {
     this.id = id;
     this.x = x;
     this.y = y;
     this.type = type;
     this.color = color;
     this.targetIds = [...targetIds];
+    this.order = order; // Optional sequence step (1, 2, 3...)
+    this.beatSensitive = Boolean(beatSensitive);
+    this.openDurationBeats = openDurationBeats;
     this.active = false;
     this.animTimer = 0; // 0..1 activation ripple
   }
@@ -75,11 +88,13 @@ export class Barrier {
    * @param {number} options.y
    * @param {string} [options.color="#ff2e97"]
    */
-  constructor({ id, x, y, color = "#ff2e97" }) {
+  constructor({ id, x, y, color = "#ff2e97", openDurationBeats = null }) {
     this.id = id;
     this.x = x;
     this.y = y;
     this.color = color;
     this.open = false;
+    this.openDurationBeats = openDurationBeats;
+    this.openUntilBeat = null;
   }
 }
