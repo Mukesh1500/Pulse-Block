@@ -88,7 +88,13 @@ body {
 .hud-group {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
+}
+
+.hud-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
 }
 
 .hud-center {
@@ -278,6 +284,32 @@ body {
   color: var(--bg-void);
   background: var(--neon-cyan);
   box-shadow: 0 0 14px rgba(0, 240, 255, 0.55);
+}
+
+.level-pill:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.tutorial-banner {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  max-width: min(92%, 520px);
+  padding: 7px 14px;
+  border: 1px solid rgba(0, 240, 255, 0.45);
+  border-radius: 999px;
+  background: rgba(6, 7, 13, 0.85);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-align: center;
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.22);
+  pointer-events: none;
 }
 
 .stats {

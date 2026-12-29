@@ -31,12 +31,17 @@ export class GameEngine {
     this.player = new Player(this.grid.startPosition.x, this.grid.startPosition.y);
 
     this.moves = 0;
+    this.score = 0;
+    this.attemptCount = 0;
+    this.accuracyPoints = 0;
+    this.unlockedLevels = this._loadUnlockedLevels();
     this.gameOverReason = "";
     this.lastJudgement = null;
     this.judgementTimer = 0;
     this.pulseBlocks = [];
     this.particles = new ParticleSystem();
     this._lastBreakBeatIndex = -1;
+    this._earlyGoalNotice = "";
 
     this.loop = new GameLoop({
       maxDeltaSeconds: GAME_CONFIG.maxDeltaSeconds,
@@ -48,12 +53,42 @@ export class GameEngine {
   }
 
   start() {
-    this.ui.buildLevelSelector(LEVELS, this.currentLevelIndex, (idx) => {
-      this.selectLevel(idx);
-    });
+    this.ui.buildLevelSelector(
+      LEVELS,
+      this.currentLevelIndex,
+      (idx) => this.selectLevel(idx),
+      this.unlockedLevels
+    );
     this.ui.syncState(this.state.current, this.getSnapshot());
     this.renderer.resize();
     this.loop.start();
+  }
+
+  _loadUnlockedLevels() {
+    try {
+      const saved = Number(window.localStorage?.getItem("pulse_blocks_unlocked_levels"));
+      return Number.isFinite(saved) && saved >= 1 ? Math.min(saved, LEVELS.length) : 1;
+    } catch {
+      return 1;
+    }
+  }
+
+  _unlockNextLevel() {
+    const nextLevelNumber = Math.min(this.currentLevel.id + 1, LEVELS.length);
+    if (nextLevelNumber > this.unlockedLevels) {
+      this.unlockedLevels = nextLevelNumber;
+      try {
+        window.localStorage?.setItem("pulse_blocks_unlocked_levels", String(this.unlockedLevels));
+      } catch {
+        // Ignore storage errors in private contexts
+      }
+      this.ui.buildLevelSelector(
+        LEVELS,
+        this.currentLevelIndex,
+        (idx) => this.selectLevel(idx),
+        this.unlockedLevels
+      );
+    }
   }
 
   _bindEvents() {
@@ -121,12 +156,16 @@ export class GameEngine {
     this.grid = new Grid(this.currentLevel.grid);
     this.player.reset(this.grid.startPosition.x, this.grid.startPosition.y);
     this.moves = 0;
+    this.score = 0;
+    this.attemptCount = 0;
+    this.accuracyPoints = 0;
     this.gameOverReason = "";
     this.lastJudgement = null;
     this.judgementTimer = 0;
     this.pulseBlocks = [];
     this.particles.clear();
     this._lastBreakBeatIndex = -1;
+    this._earlyGoalNotice = "";
     this._spawnPulseBlocks();
     if (this.rhythm) {
       this.rhythm.setBpm(this.currentLevel.bpm);
@@ -265,18 +304,25 @@ export class GameEngine {
       judgement.rating === "PERFECT" || judgement.rating === "GOOD";
     const blockIsActive = target.isActiveOnBeat(activeBeat);
 
+    this.attemptCount += 1;
+
     if (onValidTiming && blockIsActive) {
       target.destroy();
       this.particles.emitBurst(target.x, target.y, target.color, 20);
       this.rhythm?.playBreakSfx(judgement.rating);
+      this.score += judgement.rating === "PERFECT" ? 300 : 150;
+      this.accuracyPoints += judgement.rating === "PERFECT" ? 1.0 : 0.65;
       this.lastJudgement = judgement;
       this.judgementTimer = 0.7;
+      this._earlyGoalNotice = "";
     } else {
       target.triggerShake();
       this.rhythm?.playMissSfx();
       this.lastJudgement = { ...judgement, rating: "MISS" };
       this.judgementTimer = 0.65;
     }
+
+    this.ui.updateHud(this.getSnapshot());
   }
 
   update(dt, _elapsed) {
@@ -298,10 +344,20 @@ export class GameEngine {
 
     if (this.state.is(GAME_STATES.PLAYING) && finishedMove) {
       const tile = this.grid.getTile(this.player.gridX, this.player.gridY);
+      const remaining = this.getRemainingBlocksCount();
+
       if (tile === TILE_TYPES.GOAL) {
-        this.rhythm?.pause();
-        this.state.transition(GAME_STATES.LEVEL_COMPLETE);
-        return;
+        if (this.currentLevel.requireAllBlocks && remaining > 0) {
+          this._earlyGoalNotice = `Destroy all ${remaining} remaining pulse blocks before exiting!`;
+          this.ui.updateHud(this.getSnapshot());
+        } else {
+          this._unlockNextLevel();
+          this.rhythm?.pause();
+          this.state.transition(GAME_STATES.LEVEL_COMPLETE);
+          return;
+        }
+      } else {
+        this._earlyGoalNotice = "";
       }
 
       if (
@@ -311,6 +367,35 @@ export class GameEngine {
         this.triggerGameOver("Move limit reached before syncing goal node.");
       }
     }
+  }
+
+  getRemainingBlocksCount() {
+    return this.pulseBlocks.filter((b) => b.alive).length;
+  }
+
+  getAccuracyPercent() {
+    if (this.attemptCount === 0) return 100;
+    return Math.round((this.accuracyPoints / this.attemptCount) * 100);
+  }
+
+  _getTutorialHint() {
+    if (this._earlyGoalNotice) return this._earlyGoalNotice;
+    if (!this.currentLevel.tutorialMode) return "";
+
+    const remaining = this.getRemainingBlocksCount();
+    const total = this.pulseBlocks.length;
+    const nearby = this._getNearbyBlocks();
+
+    if (remaining === 0) {
+      return "All 8 blocks cleared! Step onto the green exit node.";
+    }
+    if (this.moves === 0 && nearby.length === 0) {
+      return "Use WASD / Arrows to move toward a pulsing block.";
+    }
+    if (nearby.length > 0 && remaining === total) {
+      return "Watch the beat bar — press SPACE on the block's beat!";
+    }
+    return `Break all remaining blocks on their beat (${remaining} left).`;
   }
 
   render(elapsed) {
@@ -331,6 +416,7 @@ export class GameEngine {
 
   getSnapshot() {
     return {
+      isPlaying: this.state.is(GAME_STATES.PLAYING),
       levelIndex: this.currentLevelIndex,
       levelNumber: this.currentLevel.id,
       totalLevels: LEVELS.length,
@@ -338,6 +424,12 @@ export class GameEngine {
       bpm: this.currentLevel.bpm,
       moves: this.moves,
       moveLimit: this.currentLevel.moveLimit,
+      score: this.score,
+      accuracy: this.getAccuracyPercent(),
+      remainingBlocks: this.getRemainingBlocksCount(),
+      totalBlocks: this.pulseBlocks.length,
+      unlockedLevels: this.unlockedLevels,
+      tutorialHint: this._getTutorialHint(),
       gameOverReason: this.gameOverReason,
     };
   }

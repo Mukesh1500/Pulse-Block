@@ -10,6 +10,10 @@ export class UIManager {
     this.hudLevelName = document.getElementById("hud-level-name");
     this.hudBpm = document.getElementById("hud-bpm");
     this.hudMoves = document.getElementById("hud-moves");
+    this.hudBlocks = document.getElementById("hud-blocks");
+    this.hudScore = document.getElementById("hud-score");
+    this.hudAccuracy = document.getElementById("hud-accuracy");
+    this.tutorialBanner = document.getElementById("tutorial-banner");
 
     this.overlays = {
       [GAME_STATES.MENU]: document.getElementById("overlay-menu"),
@@ -22,29 +26,40 @@ export class UIManager {
     this.levelSelect = document.getElementById("level-select");
     this.completeLevel = document.getElementById("complete-level");
     this.completeMoves = document.getElementById("complete-moves");
+    this.completeScore = document.getElementById("complete-score");
+    this.completeAccuracy = document.getElementById("complete-accuracy");
     this.gameOverReason = document.getElementById("gameover-reason");
 
     this._isTouchDevice =
       window.matchMedia("(pointer: coarse)").matches || "ontouchstart" in window;
   }
 
-  buildLevelSelector(levels, activeIndex, onSelect) {
+  buildLevelSelector(levels, activeIndex, onSelect, unlockedLevels = 1) {
     this.levelSelect.innerHTML = "";
     levels.forEach((level, idx) => {
       const btn = document.createElement("button");
+      const locked = level.id > unlockedLevels;
       btn.type = "button";
       btn.className = idx === activeIndex ? "level-pill active" : "level-pill";
       btn.textContent = String(level.id).padStart(2, "0");
-      btn.title = `${level.name} (${level.bpm} BPM)`;
-      btn.addEventListener("click", () => onSelect(idx));
+      btn.disabled = locked;
+      btn.title = locked
+        ? `${level.name} (Locked — complete previous level)`
+        : `${level.name} (${level.bpm} BPM)`;
+      if (!locked) {
+        btn.addEventListener("click", () => onSelect(idx));
+      }
       this.levelSelect.appendChild(btn);
     });
   }
 
-  setActiveLevelPill(activeIndex) {
+  setActiveLevelPill(activeIndex, unlockedLevels = null) {
     const pills = this.levelSelect.querySelectorAll(".level-pill");
     pills.forEach((pill, idx) => {
       pill.classList.toggle("active", idx === activeIndex);
+      if (unlockedLevels !== null) {
+        pill.disabled = idx + 1 > unlockedLevels;
+      }
     });
   }
 
@@ -78,7 +93,17 @@ export class UIManager {
 
     if (state === GAME_STATES.LEVEL_COMPLETE) {
       this.completeLevel.textContent = String(snapshot.levelNumber).padStart(2, "0");
-      this.completeMoves.textContent = String(snapshot.moves);
+      if (this.completeMoves) this.completeMoves.textContent = String(snapshot.moves);
+      if (this.completeScore) this.completeScore.textContent = String(snapshot.score);
+      if (this.completeAccuracy) this.completeAccuracy.textContent = `${snapshot.accuracy}%`;
+    }
+
+    if (this.tutorialBanner) {
+      const showHint = state === GAME_STATES.PLAYING && Boolean(snapshot.tutorialHint);
+      this.tutorialBanner.classList.toggle("hidden", !showHint);
+      if (showHint) {
+        this.tutorialBanner.textContent = snapshot.tutorialHint;
+      }
     }
 
     if (state === GAME_STATES.GAME_OVER && this.gameOverReason) {
@@ -93,9 +118,19 @@ export class UIManager {
     this.hudLevel.textContent = `${lvl} / ${total}`;
     this.hudLevelName.textContent = snapshot.levelName;
     this.hudBpm.textContent = `${snapshot.bpm} BPM`;
-    this.hudMoves.textContent =
-      typeof snapshot.moveLimit === "number"
-        ? `${snapshot.moves} / ${snapshot.moveLimit}`
-        : String(snapshot.moves);
+    if (this.hudBlocks) this.hudBlocks.textContent = String(snapshot.remainingBlocks);
+    if (this.hudScore) this.hudScore.textContent = String(snapshot.score);
+    if (this.hudAccuracy) this.hudAccuracy.textContent = `${snapshot.accuracy}%`;
+    if (this.hudMoves) {
+      this.hudMoves.textContent =
+        typeof snapshot.moveLimit === "number"
+          ? `${snapshot.moves} / ${snapshot.moveLimit}`
+          : String(snapshot.moves);
+    }
+    if (this.tutorialBanner && snapshot.isPlaying) {
+      const showHint = Boolean(snapshot.tutorialHint);
+      this.tutorialBanner.classList.toggle("hidden", !showHint);
+      if (showHint) this.tutorialBanner.textContent = snapshot.tutorialHint;
+    }
   }
 }

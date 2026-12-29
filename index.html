@@ -11,16 +11,29 @@
     <!-- Top HUD (visible during gameplay) -->
     <header id="hud" class="hud hidden" aria-label="Game status">
       <div class="hud-group">
-        <span class="hud-label">LEVEL</span>
-        <span id="hud-level" class="hud-value">01 / 05</span>
+        <div class="hud-stat">
+          <span class="hud-label">LEVEL</span>
+          <span id="hud-level" class="hud-value">01 / 05</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">BLOCKS</span>
+          <span id="hud-blocks" class="hud-value">8</span>
+        </div>
       </div>
       <div class="hud-group hud-center">
-        <span id="hud-level-name" class="hud-title">IGNITION</span>
-        <span id="hud-bpm" class="hud-sub">100 BPM</span>
+        <span id="hud-level-name" class="hud-title">PULSE AWAKENING</span>
+        <span id="hud-bpm" class="hud-sub">80 BPM</span>
       </div>
       <div class="hud-group hud-right">
-        <span class="hud-label">MOVES</span>
-        <span id="hud-moves" class="hud-value">0</span>
+        <div class="hud-stat">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">ACC</span>
+          <span id="hud-accuracy" class="hud-value">100%</span>
+        </div>
+        <span id="hud-moves" class="hud-value hidden">0</span>
         <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (P / Esc)">
           ❚❚
         </button>
@@ -29,6 +42,7 @@
 
     <!-- Main single-screen responsive canvas stage -->
     <main class="stage" id="stage">
+      <div id="tutorial-banner" class="tutorial-banner hidden" aria-live="polite"></div>
       <canvas id="game-canvas" aria-label="G0352: Pulse Blocks game board"></canvas>
 
       <!-- MENU Overlay -->
@@ -69,10 +83,15 @@
               <span id="complete-level" class="stat-value">01</span>
             </div>
             <div class="stat">
-              <span class="stat-label">MOVES</span>
-              <span id="complete-moves" class="stat-value">0</span>
+              <span class="stat-label">SCORE</span>
+              <span id="complete-score" class="stat-value">0</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">ACCURACY</span>
+              <span id="complete-accuracy" class="stat-value">100%</span>
             </div>
           </div>
+          <span id="complete-moves" class="hidden">0</span>
           <div class="actions vertical">
             <button id="btn-next-level" class="btn btn-primary" type="button">NEXT LEVEL</button>
             <button id="btn-restart-complete" class="btn btn-secondary" type="button">REPLAY</button>
