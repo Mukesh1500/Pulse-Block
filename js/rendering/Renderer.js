@@ -45,6 +45,8 @@ export class Renderer {
     pulseBlocks = [],
     switches = [],
     barriers = [],
+    hazards = [],
+    playerImmune = false,
     particles = null,
     judgement = null,
     judgementAlpha = 0,
@@ -98,14 +100,21 @@ export class Renderer {
       this._drawSwitchesAndBarriers(ctx, switches, barriers, originX, originY, tileSize, pulse);
     }
 
+    // 3a2. Draw beat-activated laser barriers & hazardous floor tiles
+    if (hazards && hazards.length > 0) {
+      this._drawHazards(ctx, hazards, originX, originY, tileSize, beatState);
+    }
+
     // 3b. Draw breakable PulseBlocks pulsing on their assigned musical beat
     if (pulseBlocks && pulseBlocks.length > 0) {
       this._drawPulseBlocks(ctx, pulseBlocks, originX, originY, tileSize, beatState, player);
     }
 
-    // 4. Draw player sprite
+    // 4. Draw player sprite (blink subtly during temporary damage immunity)
     if (player) {
-      this._drawPlayer(ctx, player, originX, originY, tileSize, pulse, theme);
+      if (!playerImmune || Math.floor(elapsed * 14) % 2 === 0) {
+        this._drawPlayer(ctx, player, originX, originY, tileSize, pulse, theme);
+      }
     }
 
     // 4b. Draw destruction particles
@@ -278,6 +287,93 @@ export class Renderer {
         ctx.moveTo(x + 6, y + s / 2);
         ctx.lineTo(x + s - 6, y + s / 2);
         ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  _drawHazards(ctx, hazards, originX, originY, tileSize, beatState) {
+    const barBeat = beatState?.isActive ? beatState.beatInBar : -1;
+    const pulse = beatState?.isActive ? beatState.pulse : 0;
+
+    for (const h of hazards) {
+      const active = barBeat >= 0 && h.isActive(barBeat);
+      const warning = barBeat >= 0 && h.isWarning(barBeat);
+
+      ctx.save();
+      if (h.type === "laser" && h.cells.length > 1) {
+        const first = h.cells[0];
+        const last = h.cells[h.cells.length - 1];
+        const x1 = originX + (first.x + 0.5) * tileSize;
+        const y1 = originY + (first.y + 0.5) * tileSize;
+        const x2 = originX + (last.x + 0.5) * tileSize;
+        const y2 = originY + (last.y + 0.5) * tileSize;
+
+        if (active) {
+          ctx.strokeStyle = "#ff3b5c";
+          ctx.lineWidth = 6 + pulse * 5;
+          ctx.shadowColor = "#ff3b5c";
+          ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2;
+          ctx.shadowBlur = 0;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        } else if (warning) {
+          ctx.strokeStyle = "#ffb703";
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.strokeStyle = "rgba(255, 59, 92, 0.22)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+      } else {
+        for (const cell of h.cells) {
+          const gap = Math.max(4, Math.floor(tileSize * 0.1));
+          const x = originX + cell.x * tileSize + gap;
+          const y = originY + cell.y * tileSize + gap;
+          const s = tileSize - gap * 2;
+          const r = Math.max(4, Math.floor(s * 0.14));
+
+          this._roundRect(ctx, x, y, s, s, r);
+          if (active) {
+            ctx.fillStyle = "rgba(255, 59, 92, 0.55)";
+            ctx.strokeStyle = "#ff3b5c";
+            ctx.lineWidth = 2;
+            ctx.shadowColor = "#ff3b5c";
+            ctx.shadowBlur = 14 + pulse * 8;
+            ctx.fill();
+            ctx.stroke();
+          } else if (warning) {
+            ctx.fillStyle = "rgba(255, 183, 3, 0.18)";
+            ctx.strokeStyle = "#ffb703";
+            ctx.lineWidth = 1.6;
+            ctx.setLineDash([4, 4]);
+            ctx.fill();
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else {
+            ctx.strokeStyle = "rgba(255, 59, 92, 0.25)";
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        }
       }
       ctx.restore();
     }

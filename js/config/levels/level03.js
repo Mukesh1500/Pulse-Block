@@ -8,9 +8,10 @@ export default Object.freeze({
   name: "RHYTHM RUSH",
   bpm: 120,
   moveLimit: null,
+  maxHealth: 3,
   requireAllBlocks: true,
   themeAccent: "#9d4edd",
-  briefing: "Blocks move on the beat! Track their direction arrows and break them during their pulse.",
+  briefing: "Avoid red lasers & floor hazards! Amber marks the warning beat before activation.",
   // Legend: 0=empty, 1=floor, 2=wall, 3=start, 4=goal, 5=static pulse block
   grid: [
     [2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
@@ -73,8 +74,40 @@ export default Object.freeze({
     },
   ],
   showPatternLegend: true,
+  hazards: [
+    {
+      id: "laser-left",
+      type: "laser",
+      activeBeats: [1],
+      cells: [
+        { x: 2, y: 1 },
+        { x: 2, y: 2 },
+      ],
+    },
+    {
+      id: "laser-right",
+      type: "laser",
+      activeBeats: [3],
+      cells: [
+        { x: 7, y: 4 },
+        { x: 7, y: 5 },
+      ],
+    },
+    {
+      id: "tile-mid-a",
+      type: "tile",
+      activeBeats: [0, 2],
+      cells: [{ x: 1, y: 3 }],
+    },
+    {
+      id: "tile-mid-b",
+      type: "tile",
+      activeBeats: [2],
+      cells: [{ x: 6, y: 3 }],
+    },
+  ],
   metadata: {
-    phase: "09",
-    description: "Beat-synchronized horizontal, vertical, and looping pulse blocks at 120 BPM.",
+    phase: "11",
+    description: "Beat-synchronized moving blocks, multiple rhythm patterns, and laser/floor hazards at 120 BPM.",
   },
 });

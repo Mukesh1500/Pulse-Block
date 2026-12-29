@@ -1,6 +1,7 @@
 import { DIRECTIONS, GAME_CONFIG, GAME_STATES, TILE_TYPES } from "../config/gameConfig.js";
 import { LEVELS, getLevelByIndex } from "../config/levels/index.js";
 import { Grid } from "../entities/Grid.js";
+import { Hazard } from "../entities/Hazard.js";
 import { Player } from "../entities/Player.js";
 import { PulseBlock } from "../entities/PulseBlock.js";
 import { Barrier, Switch } from "../entities/Switch.js";
@@ -42,6 +43,10 @@ export class GameEngine {
     this.pulseBlocks = [];
     this.switches = [];
     this.barriers = [];
+    this.hazards = [];
+    this.health = null;
+    this.maxHealth = null;
+    this.immunityTimer = 0;
     this.particles = new ParticleSystem();
     this._lastBreakBeatIndex = -1;
     this._earlyGoalNotice = "";
@@ -171,6 +176,11 @@ export class GameEngine {
     this._earlyGoalNotice = "";
     this._spawnPulseBlocks();
     this._spawnSwitchesAndBarriers();
+    this.hazards = (this.currentLevel.hazards || []).map((h) => new Hazard(h));
+    this.maxHealth =
+      typeof this.currentLevel.maxHealth === "number" ? this.currentLevel.maxHealth : null;
+    this.health = this.maxHealth;
+    this.immunityTimer = 0;
     if (this.rhythm) {
       this.rhythm.setBpm(this.currentLevel.bpm);
     }
@@ -424,11 +434,34 @@ export class GameEngine {
       }
     }
 
+    if (this.immunityTimer > 0) {
+      this.immunityTimer = Math.max(0, this.immunityTimer - dt);
+    }
+
     const beatState = this.rhythm ? this.rhythm.getBeatState() : null;
     if (this.state.is(GAME_STATES.PLAYING) && beatState?.isActive) {
       for (const block of this.pulseBlocks) {
         if (block.isMovingBlock) {
           block.advanceOnBeat(beatState.beatIndex, this.grid);
+        }
+      }
+
+      // Check collision with active beat-synchronized hazards
+      if (this.health !== null && this.immunityTimer <= 0) {
+        const hit = this.hazards.some(
+          (h) => h.isActive(beatState.beatInBar) && h.contains(this.player.gridX, this.player.gridY)
+        );
+        if (hit) {
+          this.health = Math.max(0, this.health - 1);
+          this.immunityTimer = 1.2; // Temporary damage immunity
+          this.rhythm?.playMissSfx();
+          this.lastJudgement = { rating: "MISS", offsetMs: 0, absOffsetMs: 0 };
+          this.judgementTimer = 0.5;
+          this.ui.updateHud(this.getSnapshot());
+          if (this.health <= 0) {
+            this.triggerGameOver("Signal lost — health depleted by hazard.");
+            return;
+          }
         }
       }
     }
@@ -518,6 +551,8 @@ export class GameEngine {
       pulseBlocks: this.pulseBlocks,
       switches: this.switches,
       barriers: this.barriers,
+      hazards: this.hazards,
+      playerImmune: this.immunityTimer > 0,
       particles: this.particles,
       judgement: this.lastJudgement,
       judgementAlpha: Math.min(1, this.judgementTimer / 0.25),
